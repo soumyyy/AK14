@@ -26,12 +26,22 @@ final class ImportGenerateReviewUITests: XCTestCase {
         let findPhotos = app.buttons["Find photos"]
         // With access already granted the app may load the recent library straight away; "Find photos" is optional.
         if findPhotos.waitForExistence(timeout: 10), findPhotos.isEnabled { findPhotos.tap() }
-        let selected = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'photos selected'")).firstMatch
+        let selected = app.staticTexts["selectionCount"]
         XCTAssertTrue(selected.waitForExistence(timeout: 20), "Expected a visible selected-photo count")
         let firstPhoto = app.buttons["photo-1"]
         XCTAssertTrue(firstPhoto.waitForExistence(timeout: 10), "Expected the date-range photos, selected by default")
 
-        let exactMode = app.buttons["Pick exact photos"]
+        app.buttons["Selection options"].tap()
+        let selectNone = app.buttons["Select none"]
+        XCTAssertTrue(selectNone.waitForExistence(timeout: 10))
+        selectNone.tap()
+        firstPhoto.tap()
+        let secondPhoto = app.buttons["photo-2"]
+        XCTAssertTrue(secondPhoto.waitForExistence(timeout: 10))
+        secondPhoto.tap()
+        XCTAssertEqual(selected.label, "2 photos selected")
+
+        let exactMode = app.buttons["Pick my photos"]
         XCTAssertTrue(exactMode.waitForExistence(timeout: 2))
         exactMode.tap()
         let keepOrder = app.switches["Keep my order"]
@@ -74,6 +84,8 @@ final class ImportGenerateReviewUITests: XCTestCase {
         let save = app.buttons["Save to Photos"]
         XCTAssertTrue(save.exists)
         save.tap()
+        let allowSave = system.buttons["Allow"]
+        if allowSave.waitForExistence(timeout: 5) { allowSave.tap() }
         XCTAssertTrue(app.alerts["Saved to Photos"].waitForExistence(timeout: 60),
                       "The selected carousel should save back to Photos")
 

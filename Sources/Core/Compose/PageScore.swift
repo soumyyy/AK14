@@ -12,5 +12,11 @@ enum PageScore {
     static let whiteCardCover = 10.0
     static let blankRunMember = 0.3
     static let slideCountMiss = 0.5
+    /// A photo that looks like one on the same or previous page, or anywhere earlier in the carousel.
+    static let lookalikeNext = 2.0, lookalikeLater = 0.8
+    /// An opener the planner did not suggest, and how many openers compete.
+    static let unplannedCover = 1.5, coverOpeners = 6
+    /// Each step down the planner's cover ranking.
+    static let lowerRankedCover = 0.75
     static let beamWidth = 48, pagesPerStep = 12, alternativesPerMoment = 6
 }

@@ -112,6 +112,7 @@ struct StoryPipeline: Sendable {
         var warnings: [String] = []
         var plans: [CarouselPlan]
         var presentationOrder: [String]
+        var visualDistances: [AssetPair: Double] = [:]
         let generationMode: StoryOption.GenerationMode
         var providerCalls: [ProviderCallRecord] = occasionResult.map { [$0.call] } ?? []
 
@@ -176,10 +177,12 @@ struct StoryPipeline: Sendable {
                 let days = Int(last.timeIntervalSince(first) / 86_400) + 1
                 dateSpan = days == 1 ? "a single day" : "\(days) days"
             } else { dateSpan = "duration unknown" }
-            let context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
+            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
                                              flagged: [], sequenceIntent: [:], stylePack: stylePack, maxSlides: nil,
                                              exactSet: exactSet, keepOrder: keepOrder, storyHint: modelAssist ? storyHint : nil,
                                              vocabulary: vocabulary, pages: pages)
+            context.visualDistances = index.distances(among: candidateIDs)
+            visualDistances = context.visualDistances
             progress("Building options…")
             var directorInput = DirectorInput(storyLabel: "a personal event", dateSpan: dateSpan, requestedSlides: nil,
                               shortlist: cards, selectPool: poolSelector, composition: context, runID: runID,
@@ -215,10 +218,12 @@ struct StoryPipeline: Sendable {
                                            index == 0 ? .opener : index == ordered.count - 1 ? .closer : .build
                                        },
                                        rationale: [])
-            let context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
+            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
                                              flagged: [], sequenceIntent: Dictionary(uniqueKeysWithValues: zip(ordered, spine.sequenceIntent)),
                                              stylePack: stylePack, maxSlides: nil, exactSet: exactSet, keepOrder: keepOrder,
                                              vocabulary: vocabulary, pages: pages)
+            context.visualDistances = index.distances(among: ordered)
+            visualDistances = context.visualDistances
             let set = ComposerEngine.composeSet(directions: [], spine: spine, context: context, runID: runID)
             plans = set.plans
             timings.append(StageTiming(stage: "director", seconds: 0))
@@ -231,6 +236,7 @@ struct StoryPipeline: Sendable {
         try store.write(ingest.photos.map { $0.redactingLocation() }, to: "input-index.json")
         try store.write(featuresList, to: "cache/features.json")
         try store.write(reduction, to: "cache/reduction.json")
+        try store.write(VisualDistances.records(visualDistances), to: VisualDistances.file)
         try store.write(stylePack, to: "style-pack.json")
         try store.write(stylePackPin, to: "style-pack-pin.json")
         try store.write(aspect, to: "aspect.json")

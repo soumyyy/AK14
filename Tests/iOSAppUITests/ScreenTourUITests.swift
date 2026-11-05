@@ -3,6 +3,48 @@ import XCTest
 /// Walks the main flow and keeps a screenshot of every screen for design review.
 final class ScreenTourUITests: XCTestCase {
     @MainActor
+    func testStudioFlow() throws {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-ak14.modelAssist", "NO"]
+        app.terminate()
+        app.launch()
+        let portrait = NSPredicate { _, _ in app.frame.height > app.frame.width }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: app)], timeout: 10), .completed)
+        XCTAssertTrue(app.staticTexts["Choose photos for your story."].waitForExistence(timeout: 30))
+        snap(app, "studio-01-photos")
+        app.buttons["dateRangeFilter"].tap()
+        XCTAssertTrue(app.staticTexts["From"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["To"].exists)
+        snap(app, "studio-01-date-range")
+        app.buttons["Done"].tap()
+        app.terminate()
+        app.launchArguments = ["--seed-incoming-batch", "-ak14.modelAssist", "NO"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Review your selection"].waitForExistence(timeout: 30))
+        snap(app, "studio-02-review")
+        app.buttons["Create options"].tap()
+        XCTAssertTrue(app.staticTexts["Choose an option"].waitForExistence(timeout: 120))
+        XCTAssertTrue(app.buttons["Save to Photos"].waitForExistence(timeout: 20))
+        let canvas = app.descendants(matching: .any)["editorCanvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 20))
+        XCTAssertEqual(canvas.frame.minX, app.frame.minX, accuracy: 1)
+        XCTAssertEqual(canvas.frame.width, app.frame.width, accuracy: 1)
+        XCTAssertTrue(app.buttons["Add text"].isHittable)
+        XCTAssertTrue(app.buttons["Share slides"].isHittable)
+        snap(app, "studio-03-carousel")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = NSPredicate { _, _ in app.frame.width > app.frame.height }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: app)], timeout: 10), .completed)
+        let largePreview = NSPredicate { _, _ in canvas.frame.height >= 180 }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: largePreview, object: canvas)], timeout: 10), .completed)
+        XCTAssertTrue(app.buttons["Add text"].isHittable)
+        XCTAssertTrue(app.buttons["Save to Photos"].isHittable)
+        snap(app, "studio-04-landscape")
+    }
+
+    @MainActor
     func testScreenTour() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-ak14.modelAssist", "NO"]
@@ -15,6 +57,13 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Choose photos for your story."].waitForExistence(timeout: 20))
         if app.buttons["Find photos"].waitForExistence(timeout: 10) { app.buttons["Find photos"].tap() }
         XCTAssertTrue(app.buttons["photo-1"].waitForExistence(timeout: 20))
+        app.buttons["Selection options"].tap()
+        let selectNone = app.buttons["Select none"]
+        XCTAssertTrue(selectNone.waitForExistence(timeout: 10))
+        selectNone.tap()
+        app.buttons["photo-1"].tap()
+        app.buttons["photo-2"].tap()
+        XCTAssertTrue(app.staticTexts["2 photos selected"].waitForExistence(timeout: 10))
         snap(app, "02-choose-photos")
         app.swipeUp(); snap(app, "03-choose-photos-scrolled"); app.swipeDown()
         let review = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue with '")).firstMatch

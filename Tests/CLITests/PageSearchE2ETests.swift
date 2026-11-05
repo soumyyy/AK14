@@ -307,20 +307,52 @@ import Testing
         })
     }
 
-    @Test func firstFittingCoverCandidateWinsEvenWhenTheNextCandidateCropsBetter() throws {
+    @Test func lookalikeShotsCountOnceTowardAMomentAndAreNotBothShown() throws {
+        let pool = portraits(5)
+        var ctx = try context(pool: pool, pages: familyA)
+        let d = direction(momentsOf: [["p0"], ["p1", "p2"], ["p3", "p4"]], cover: ["p0"], title: nil)
+        // Counterexample: without distances the "few" moment must show both frames.
+        let plain = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
+        #expect(Set(["p1", "p2"].map(AssetID.init(rawValue:))).isSubset(of: Set(plain.plan.photoAssetIDs)))
+        ctx.visualDistances = [AssetPair(AssetID(rawValue: "p1"), AssetID(rawValue: "p2")): 0.1]
+        let tasted = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
+        let shown = Set(tasted.plan.photoAssetIDs)
+        #expect(shown.contains(AssetID(rawValue: "p1")) != shown.contains(AssetID(rawValue: "p2")))
+        #expect(shown.isSuperset(of: ["p0", "p3", "p4"].map(AssetID.init(rawValue:))))
+    }
+
+    @Test func exactSetKeepsLookalikesTheOwnerChose() throws {
+        let pool = portraits(4)
+        var ctx = try context(pool: pool, pages: familyA, exactSet: true)
+        ctx.visualDistances = [AssetPair(AssetID(rawValue: "p1"), AssetID(rawValue: "p2")): 0.1]
+        let d = direction(momentsOf: [["p0"], ["p1", "p2"], ["p3"]], cover: ["p0"], title: nil)
+        let result = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
+        #expect(Set(result.plan.photoAssetIDs) == Set(pool.map(\.assetID)))
+    }
+
+    @Test func plannerCoverRankBeatsASmallCropGain() throws {
+        let pool = [photo("p0", aspect: 1.1), photo("p1", aspect: 0.75), photo("p2", aspect: 0.8)]
+        let ctx = try context(pool: pool, pages: familyA, exactSet: true)
+        let d = direction(momentsOf: [["p1", "p0"], ["p2"]], cover: ["p0", "p1"], title: nil)
+        let result = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
+        #expect(result.plan.coverAssetID?.rawValue == "p0")
+        #expect(!result.warnings.contains { $0.contains("chosen") })
+    }
+
+    @Test func lowerRankedCoverWinsWhenItAvoidsALoneLandscapeCard() throws {
+        // With p0 opening, the landscape would sit alone on a half-empty strip page; with p1
+        // opening, p0 and the landscape share that page. The taste costs prefer the second.
         let pool = [photo("p0", aspect: 1.1), photo("p1", aspect: 0.75), photo("landscape", aspect: 16.0 / 9.0)]
         let ctx = try context(pool: pool, pages: familyA, exactSet: true)
         for candidates in [["p0", "p1"], ["landscape", "p0", "p1"]] {
             let d = direction(momentsOf: [["landscape"], ["p1", "p0"]], cover: candidates, title: nil)
             let result = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
             let resolved = LayoutResolver.resolve(result.plan, context: layoutContext(ctx))
-            #expect(result.plan.coverAssetID?.rawValue == "p0")
-            #expect(resolved.slides[0].elements.contains { $0.assetID?.rawValue == "p0" })
-            if candidates[0] == "landscape" {
-                #expect(result.warnings.contains("c1: cover p0 chosen because landscape fits no cover page"))
-            } else {
-                #expect(!result.warnings.contains { $0.contains("chosen because") })
-            }
+            #expect(result.plan.coverAssetID?.rawValue == "p1")
+            #expect(resolved.slides[0].elements.contains { $0.assetID?.rawValue == "p1" })
+            #expect(!resolved.slides.contains { slide in slide.elements.filter { $0.kind == .photo }.map(\.assetID) == [pool[2].assetID] })
+            #expect(result.warnings.contains("c1: cover p1 chosen over \(candidates[0]); it makes a stronger carousel")
+                    || result.warnings.contains("c1: cover p1 chosen because \(candidates[0]) fits no cover page"))
         }
     }
 
@@ -478,7 +510,7 @@ import Testing
         let a = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: ctx, seed: 1))
         let b = try #require(PageSearch.search(d, id: "c1", family: "A", pages: familyA, context: target, seed: 1))
         #expect(LayoutResolver.resolve(a.plan, context: layoutContext(ctx)).slides == LayoutResolver.resolve(b.plan, context: layoutContext(target)).slides)
-        #expect(a.score - b.score == 1.5)
+        #expect(abs(a.score - b.score - 1.5) < 1e-9)
     }
 
     @Test func keepOrderWinsOverNonContiguousLegacyGroups() throws {

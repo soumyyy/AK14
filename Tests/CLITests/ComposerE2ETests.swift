@@ -417,7 +417,8 @@ struct ComposerE2ETests {
     @Test(arguments: [CarouselAspect.portrait4x5, .portrait3x4])
     func composeSetGivesTemplateFirstOptionsFromDifferentFamiliesAndCovers(aspect: CarouselAspect) throws {
         let pages = try StylePackLoader.loadDesignedPages().vocabulary(for: aspect)
-        #expect(pages.count == (aspect == .portrait4x5 ? 73 : 110))
+        // Imported pages retain their measured yield; authored companions add coverage separately.
+        #expect(pages.filter { !$0.id.hasPrefix("ak14-") }.count == (aspect == .portrait4x5 ? 73 : 110))
         let (context, spine, directions) = try realisticRun(aspect: aspect, pages: pages)
         let set = ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: "r1")
         let options = set.plans.filter { !$0.isBaseline }

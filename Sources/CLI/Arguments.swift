@@ -28,6 +28,11 @@ enum Command: Equatable {
     case run(RunOptions)
     case report(runDirectory: URL)
     case rerender(runDirectory: URL, source: URL, seed: UInt64?, recompose: Bool)
+    case tasteReview(runDirectories: [URL], source: URL, out: URL, cache: URL)
+    case tasteVerdict(directory: URL, run: String, option: String, stage: String, rating: String, tags: [String], note: String?, rater: String)
+    case tasteSummary(directory: URL, rater: String?)
+    case tastePage(directory: URL, rater: String)
+    case tasteImport(directory: URL, file: URL)
     case followup(runDirectory: URL, posted: Bool, postedDays: Int?, platform: String?, reused: Bool?, linkSeen: Bool?)
     case studySummary(runsDirectory: URL, out: URL?)
     case delete(runDirectory: URL, cache: URL?)
@@ -84,6 +89,11 @@ enum Arguments {
       ak14 eval label <evalDir> --rater <name>
       ak14 eval import <evalDir> <labels.json>
       ak14 eval score <evalDir> [--stage split|selection|cover|layout|engine]
+      ak14 taste review <runDir>… --source <folder> --out <dir> [--cache DIR]
+      ak14 taste verdict <dir> <runID> <option> yes|almost|no [--stage before|after] [--tags a,b] [--note TEXT] [--rater NAME]
+      ak14 taste summary <dir> [--rater NAME]
+      ak14 taste page <dir> [--rater NAME]
+      ak14 taste import <dir> <verdicts-NAME.json>
     """
 
     static func parse(_ args: [String], cwd: URL) throws -> Command {
@@ -111,6 +121,50 @@ enum Arguments {
         }
 
         switch command {
+        case "taste":
+            guard let action = rest.first else { throw ArgumentError.unknownCommand("taste") }
+            rest.removeFirst()
+            switch action {
+            case "review":
+                var dirs: [URL] = [], out: URL?, source: URL?, cache = path(".ak14-cache")
+                while !rest.isEmpty {
+                    let item = rest.removeFirst()
+                    switch item {
+                    case "--out", "--source", "--cache":
+                        guard !rest.isEmpty else { throw ArgumentError.missingValue(item) }
+                        let value = path(rest.removeFirst())
+                        if item == "--out" { out = value } else if item == "--source" { source = value } else { cache = value }
+                    default:
+                        if item.hasPrefix("--") { throw ArgumentError.unknownOption(item) }
+                        dirs.append(path(item))
+                    }
+                }
+                guard !dirs.isEmpty else { throw ArgumentError.missingRunDirectory }
+                guard let source else { throw ArgumentError.missingSource }
+                guard let out else { throw ArgumentError.missingValue("--out") }
+                return .tasteReview(runDirectories: dirs, source: source, out: out, cache: cache)
+            case "verdict":
+                guard rest.count >= 4 else { throw ArgumentError.missingValue("verdict") }
+                let dir = path(rest[0]), run = rest[1], option = rest[2], rating = rest[3]
+                guard ["yes", "almost", "no"].contains(rating) else { throw ArgumentError.invalidValue("rating", rating) }
+                rest.removeFirst(4)
+                let f = try flags(["--stage", "--tags", "--note", "--rater"])
+                let stage = f["--stage"] ?? "after"
+                guard ["before", "after"].contains(stage) else { throw ArgumentError.invalidValue("--stage", stage) }
+                let tags = (f["--tags"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                return .tasteVerdict(directory: dir, run: run, option: option, stage: stage, rating: rating, tags: tags,
+                                     note: f["--note"], rater: f["--rater"] ?? "claude")
+            case "summary", "page":
+                guard let dir = rest.first else { throw ArgumentError.missingValue(action) }
+                rest.removeFirst()
+                let f = try flags(["--rater"])
+                if action == "page" { return .tastePage(directory: path(dir), rater: f["--rater"] ?? "owner") }
+                return .tasteSummary(directory: path(dir), rater: f["--rater"])
+            case "import":
+                guard rest.count == 2 else { throw ArgumentError.missingValue("import") }
+                return .tasteImport(directory: path(rest[0]), file: path(rest[1]))
+            default: throw ArgumentError.unknownCommand("taste \(action)")
+            }
         case "eval":
             guard let action = rest.first else { throw ArgumentError.unknownCommand("eval") }
             rest.removeFirst()

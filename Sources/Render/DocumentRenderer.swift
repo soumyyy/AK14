@@ -199,17 +199,46 @@ public struct DocumentRenderer: Sendable {
     }
     private func drawText(_ c:CGContext,_ l:DocumentLayer,r:CGRect) {
         if let bg=color(l.fill) { c.setFillColor(bg);c.fill(CGRect(x:r.minX,y:r.minY,width:r.width,height:r.height)) }
-        guard let s=l.string else{return}; let font=BundledFonts.font(id:l.fontID ?? "font-inter",size:l.size ?? Double(r.height*0.7))
-        var attrs:[NSAttributedString.Key:Any]=[NSAttributedString.Key(kCTFontAttributeName as String):font,NSAttributedString.Key(kCTForegroundColorAttributeName as String):color(l.colour) ?? CGColor(gray:0,alpha:1)]
-        if let t=l.tracking { attrs[NSAttributedString.Key(kCTKernAttributeName as String)] = t }
-        let fontSize = l.size ?? Double(r.height * 0.7)
-        if let lh=l.lineHeight { attrs[NSAttributedString.Key(kCTParagraphStyleAttributeName as String)] = paragraph(l.alignment ?? "left", fontSize + lh) }
-        let attributed = NSAttributedString(string: s, attributes: attrs)
-        let framesetter = CTFramesetterCreateWithAttributedString(attributed)
-        let path = CGPath(rect: r, transform: nil)
-        let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: attributed.length), path, nil)
+        guard l.string != nil else { return }
+        let frame = textFrame(l, rect: r)
         c.textMatrix = .identity
         CTFrameDraw(frame, c)
+    }
+
+    /// Use the actual bundled font metrics and full string, not average character width.
+    /// Both preview and export use this frame; authored sizes are retained whenever they fit.
+    func textFrame(_ layer: DocumentLayer, rect: CGRect) -> CTFrame {
+        let string = layer.string ?? ""
+        let length = (string as NSString).length
+        let requested = max(1, layer.size ?? Double(rect.height * 0.7))
+        func makeFrame(_ scale: Double) -> CTFrame {
+            let size = requested * scale
+            var attrs: [NSAttributedString.Key: Any] = [
+                NSAttributedString.Key(kCTFontAttributeName as String): BundledFonts.font(id: layer.fontID ?? "font-inter", size: size),
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): color(layer.colour) ?? CGColor(gray: 0, alpha: 1)
+            ]
+            if let tracking = layer.tracking { attrs[NSAttributedString.Key(kCTKernAttributeName as String)] = tracking * scale }
+            if let spacing = layer.lineHeight {
+                attrs[NSAttributedString.Key(kCTParagraphStyleAttributeName as String)] = paragraph(layer.alignment ?? "left", max(1, size + spacing * scale))
+            }
+            let attributed = NSAttributedString(string: string, attributes: attrs)
+            return CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(attributed),
+                CFRange(location: 0, length: length), CGPath(rect: rect, transform: nil), nil)
+        }
+        func fits(_ frame: CTFrame) -> Bool {
+            CTFrameGetVisibleStringRange(frame).length == length
+                && (layer.lineCount.map { CFArrayGetCount(CTFrameGetLines(frame)) <= max(1, $0) } ?? true)
+        }
+        let original = makeFrame(1)
+        guard !fits(original) else { return original }
+        var low = min(1, 1 / requested), high = 1.0
+        var best = makeFrame(low)
+        for _ in 0..<16 {
+            let mid = (low + high) / 2
+            let frame = makeFrame(mid)
+            if fits(frame) { low = mid; best = frame } else { high = mid }
+        }
+        return best
     }
     private func paragraph(_ align: String, _ height: Double) -> CTParagraphStyle {
         var alignment: CTTextAlignment = align == "center" ? .center : align == "right" ? .right : .left

@@ -15,6 +15,8 @@ final class EditorUITests: XCTestCase {
         attachScreenshot(of: app, named: "editor-add-text-sheet")
         field.tap()
         field.typeText("Munnar")
+        XCTAssertEqual(field.value as? String, "Munnar", "Text entry must reach the sheet before confirmation")
+        attachScreenshot(of: app, named: "editor-entered-text")
         app.buttons["confirmSlideText"].tap()
 
         // The new layer is selected; Edit opens the same text sheet with its current value.
@@ -42,8 +44,44 @@ final class EditorUITests: XCTestCase {
         edit.tap()
         XCTAssertEqual(selected.value as? String, "Munnar again")
         app.buttons["Cancel"].tap()
+
         app.buttons["Save to Photos"].tap()
+        let allowSave = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allowSave.waitForExistence(timeout: 5) { allowSave.tap() }
         XCTAssertTrue(app.alerts["Saved to Photos"].waitForExistence(timeout: 90))
+    }
+
+    @MainActor
+    func testEditedOptionSurvivesSwitchingAndSave() throws {
+        let app = openOptionsEditor()
+        app.buttons["Add text"].tap()
+        let field = app.descendants(matching: .any)["newSlideText"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Keep this moment")
+        app.buttons["confirmSlideText"].tap()
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 15))
+
+        let optionButtons = app.buttons.matching(NSPredicate(format:
+            "label CONTAINS ' slides' AND NOT (label BEGINSWITH 'Share') AND NOT (label BEGINSWITH 'Save')"))
+        let current = try XCTUnwrap(optionButtons.allElementsBoundByIndex.first { $0.isSelected })
+        let currentLabel = current.label
+        let other = try XCTUnwrap(optionButtons.allElementsBoundByIndex.first { !$0.isSelected })
+        other.tap()
+        XCTAssertTrue(app.buttons["Add text"].waitForExistence(timeout: 15), "The other option should open its own editor")
+        app.buttons[currentLabel].tap()
+        let edit = app.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 15))
+        edit.tap()
+        let restored = app.descendants(matching: .any)["selectedTextField"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        XCTAssertEqual(restored.value as? String, "Keep this moment")
+        app.buttons["Cancel"].tap()
+        attachScreenshot(of: app, named: "editor-restored-option")
+        app.buttons["Save to Photos"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCTAssertTrue(app.alerts["Saved to Photos"].waitForExistence(timeout: 60))
     }
 
     @MainActor
@@ -78,9 +116,11 @@ final class EditorUITests: XCTestCase {
 
     @MainActor
     private func openOptionsEditor() -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         // The importer seed creates a deterministic three-photo incoming batch and opens Review.
         app.launchArguments = ["--seed-incoming-batch", "-ak14.modelAssist", "NO"]
+        app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["Review your selection"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["exactSetCount"].label, "All 3 photos will be used")

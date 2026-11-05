@@ -1,0 +1,181 @@
+import Foundation
+
+/// An unordered pair of photos, used to look up precomputed visual distances.
+public struct AssetPair: Hashable, Sendable {
+    public let a: AssetID, b: AssetID
+    public init(_ x: AssetID, _ y: AssetID) {
+        if x.rawValue <= y.rawValue { a = x; b = y } else { a = y; b = x }
+    }
+}
+
+/// Looks at a finished carousel (resolved slides, not page structure) and reports what a picky
+/// viewer would notice: lonely photos floating in blank space, faces too small to read on a phone,
+/// two look-alike shots on adjacent slides, a monotonous run of same-size cards, and a weak cover.
+/// Every finding is a soft cost; the critic never makes safety decisions.
+public enum TasteCritic {
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+        case deadSpace = "dead-space"
+        case tinyFaces = "tiny-faces"
+        case lookalikeNeighbours = "lookalike-neighbours"
+        case monotony
+        case weakCover = "weak-cover"
+    }
+
+    public struct Finding: Codable, Sendable, Equatable {
+        public var kind: Kind
+        /// Zero-based slide index.
+        public var slide: Int
+        public var cost: Double
+        public var detail: String
+    }
+
+    public struct Report: Codable, Sendable, Equatable {
+        public var findings: [Finding]
+        public var cost: Double { findings.reduce(0) { $0 + $1.cost } }
+        /// Photo coverage per slide (0...1), for reports.
+        public var coverage: [Double]
+    }
+
+    /// Weights are in PageSearch score units so the two can be added.
+    public enum Weights {
+        /// A single photo covering less than this share of its slide reads as a floating card.
+        public static let lonelyCoverage = 0.72
+        public static let deadSpace = 8.0
+        /// Smallest readable relevant face height, as a share of slide height.
+        public static let faceHeight = 0.045
+        public static let tinyFaces = 12.0
+        /// Feature-print distance below which two photos read as the same shot (IMG calibration:
+        /// <=0.30 same moment reframed, ~0.35 different pose, random pairs ~1.0).
+        public static let lookalikeDistance = 0.42
+        public static let lookalike = 2.5
+        public static let monotony = 0.8
+        public static let coverCoverage = 0.85
+        public static let weakCover = 8.0
+    }
+
+    public static func review(_ plan: CarouselPlan, context: CompositionContext) -> Report {
+        let slides = plan.slides.compactMap { $0.placement?.slide }
+        guard slides.count == plan.slides.count else { return Report(findings: [], coverage: []) }
+        return review(slides, features: context.features, distances: context.visualDistances)
+    }
+
+    public static func review(_ slides: [ResolvedSlide], features: [AssetID: PhotoFeatures],
+                              distances: [AssetPair: Double]) -> Report {
+        var findings: [Finding] = []
+        var coverage: [Double] = []
+        var dominant: [Double] = []
+        for (index, slide) in slides.enumerated() {
+            let photos = slide.elements.filter { $0.kind == .photo && $0.assetID != nil }
+            let titled = slide.elements.contains { $0.kind == .text && $0.textRole == "title" }
+            let covered = Self.coverage(photos)
+            coverage.append(covered)
+            dominant.append(photos.map { $0.frame.width * $0.frame.height }.max() ?? 0)
+
+            // A lone photo on a mostly empty page. Multi-photo pages use white space on purpose,
+            // and a cover title can own the empty band.
+            if photos.count == 1, covered < Weights.lonelyCoverage {
+                let empty = Weights.lonelyCoverage - covered
+                let cost = Weights.deadSpace * empty * (titled ? 0.4 : 1)
+                findings.append(Finding(kind: .deadSpace, slide: index, cost: cost,
+                                        detail: "one photo covers \(percent(covered)) of the slide"))
+            }
+
+            if let smallest = photos.compactMap({ renderedFaceHeight($0, features: features) }).min(),
+               smallest < Weights.faceHeight {
+                findings.append(Finding(kind: .tinyFaces, slide: index,
+                                        cost: Weights.tinyFaces * (Weights.faceHeight - smallest),
+                                        detail: "faces render at \(percent(smallest)) of slide height"))
+            }
+
+            if index == 0 {
+                let main = photos.map { $0.frame.width * $0.frame.height }.max() ?? 0
+                if main < Weights.coverCoverage {
+                    findings.append(Finding(kind: .weakCover, slide: 0,
+                                            cost: Weights.weakCover * (Weights.coverCoverage - main),
+                                            detail: "cover photo fills \(percent(main)) of the page"))
+                }
+            }
+        }
+
+        // Look-alikes on neighbouring slides (or one slide apart): the viewer sees a repeat.
+        let assets = slides.map { slide in slide.elements.compactMap { $0.kind == .photo ? $0.assetID : nil } }
+        for index in assets.indices {
+            for gap in 1...2 where index + gap < assets.count {
+                var closest: Double?
+                for a in assets[index] { for b in assets[index + gap] where a != b {
+                    if let d = distances[AssetPair(a, b)] { closest = min(closest ?? d, d) }
+                } }
+                if let d = closest, d < Weights.lookalikeDistance {
+                    let strength = (Weights.lookalikeDistance - d) / Weights.lookalikeDistance
+                    findings.append(Finding(kind: .lookalikeNeighbours, slide: index + gap,
+                                            cost: Weights.lookalike * (0.5 + strength) * (gap == 1 ? 1 : 0.5),
+                                            detail: String(format: "repeats slide %d (distance %.2f)", index + 1, d)))
+                }
+            }
+        }
+
+        // Three same-size single cards in a row: no scale contrast.
+        if dominant.count >= 3 {
+            for index in 2..<dominant.count {
+                let window = dominant[(index - 2)...index]
+                let singles = (index - 2...index).allSatisfy { coverage[$0] < 0.95 && slides[$0].elements.filter { $0.kind == .photo }.count == 1 }
+                if singles, (window.max()! - window.min()!) < 0.12 {
+                    findings.append(Finding(kind: .monotony, slide: index, cost: Weights.monotony,
+                                            detail: "third same-size card in a row"))
+                }
+            }
+        }
+        return Report(findings: findings, coverage: coverage)
+    }
+
+    /// Share of the canvas covered by at least one photo (rotation ignored), sampled on a grid.
+    static func coverage(_ photos: [ResolvedElement]) -> Double {
+        guard !photos.isEmpty else { return 0 }
+        let columns = 40, rows = 50
+        var hits = 0
+        for row in 0..<rows {
+            let y = (Double(row) + 0.5) / Double(rows)
+            for column in 0..<columns {
+                let x = (Double(column) + 0.5) / Double(columns)
+                if photos.contains(where: { x >= $0.frame.x && x <= $0.frame.x + $0.frame.width
+                    && y >= $0.frame.y && y <= $0.frame.y + $0.frame.height }) { hits += 1 }
+            }
+        }
+        return Double(hits) / Double(columns * rows)
+    }
+
+    /// Height of the smallest relevant face as a share of slide height. Relevant faces are the
+    /// largest visible face and every face at least 40% of its height; background faces are ignored.
+    static func renderedFaceHeight(_ element: ResolvedElement, features: [AssetID: PhotoFeatures]) -> Double? {
+        guard let id = element.assetID, let faces = features[id]?.faces, !faces.isEmpty else { return nil }
+        let crop = element.crop ?? UnitRect(x: 0, y: 0, width: 1, height: 1)
+        let visible = faces.map(\.box).filter { box in
+            let cx = box.x + box.width / 2, cy = box.y + box.height / 2
+            return cx >= crop.x && cx <= crop.x + crop.width && cy >= crop.y && cy <= crop.y + crop.height
+        }
+        guard let largest = visible.map(\.height).max(), crop.height > 0 else { return nil }
+        let smallest = visible.map(\.height).filter { $0 >= 0.4 * largest }.min() ?? largest
+        return smallest / crop.height * element.frame.height
+    }
+
+    private static func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
+}
+
+/// Look-alike distances stored with a run, so every later composition (reroll, recompose, edits)
+/// sees exactly what the first composition saw.
+public enum VisualDistances {
+    public static let file = "cache/visual-distances.json"
+
+    public struct Record: Codable, Sendable, Equatable {
+        public var a: AssetID, b: AssetID, distance: Double
+    }
+
+    public static func records(_ distances: [AssetPair: Double]) -> [Record] {
+        distances.map { Record(a: $0.key.a, b: $0.key.b, distance: $0.value) }
+            .sorted { $0.a.rawValue != $1.a.rawValue ? $0.a.rawValue < $1.a.rawValue : $0.b.rawValue < $1.b.rawValue }
+    }
+
+    public static func map(_ records: [Record]) -> [AssetPair: Double] {
+        Dictionary(records.map { (AssetPair($0.a, $0.b), $0.distance) }, uniquingKeysWith: { a, _ in a })
+    }
+}

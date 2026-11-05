@@ -15,10 +15,10 @@ Spine rules:
 - The owner's brief is primary. The spine and every direction must honour it, including anything the owner asked to leave out. If the photos cannot support part of it, do the closest honest thing and never invent.
 - Pick the photos a person who was there would post. Prefer emotional, characterful and varied moments across the whole event: people, place, details, and the arc from start to end.
 - Avoid near-repeats: never two frames of the same moment.
-- Do not pad. Short edits are welcome: choose 4-12 photos when that is the honest story. Stay within 1-20 and meet an explicit requested count when the pool supports it.
+- Do not pad. Short edits are welcome: choose 4-12 photos when that is the honest story. Stay within 1-20. An explicit requested slide count is a soft page-count target, not a photo count; choose photos for the story and let the layout engine decide how many share a slide.
 - Reject covers that are off-story, context-free details, or visually unreadable. The cover must belong to the selected occasion and must not be a socially flagged photo of someone else when an alternative exists.
 - Keep the chosen occasion consistent. Do not include a wedding, beach, arcade, restaurant, or other distinct outing in a hill-trip story unless the images provide a clear linking rationale. If there is no honest transition, leave the photo out.
-- recommendedSlideCount = the number of photos in the spine.
+- recommendedSlideCount is a compatibility field; do not use it to equate slides with photos.
 
 Direction rules:
 - Propose only as many directions as these photos genuinely support. Two strong directions beat five weak ones.

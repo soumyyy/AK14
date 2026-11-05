@@ -249,3 +249,47 @@ Spec: docs/superpowers/specs/2026-09-29-template-first-engine-design.md. Plan: d
 ### Review
 Implementers: Codex Luna High (Tasks 1-5), GPT-6.1 Sol (6-9 and most of the final fixes), Opus (finished the last fix wave and the cover fix after Codex ran out of quota). Reviews: Codex Luna, then Opus. 193 package tests, 13 Worker tests, 5 iOS UI tests pass.
 
+
+## Taste loop and judge (2026-11-05)
+Goal: taste is checked against the finished slides, not only page structure. Generate several
+finished candidates per option, score each with a critic that looks at the result, pick the best,
+and judge the output (Claude looks at the renders; the model judge is optional and gated).
+
+Diagnosis (live run 20261101-191537-0f4392): options share 6-7 of the same photos; the same
+planting moment appears on two adjacent slides in every option; ~40% of slides are a landscape card
+at 55-66% coverage; the vocabulary collapses to one photo per page; covers are small corner titles.
+
+- [x] 1. `TasteCritic` (Core/Taste): dead space, rendered face size, adjacent look-alikes
+      (feature-print distance when available), scale rhythm, cover strength. Report per slide.
+- [x] 2. Visual similarity in `CompositionContext` (precomputed feature-print distances for the
+      pool; CLI/Session fill it, iOS stays optional).
+- [x] 3. `PageSearch` returns the top-K distinct finished results; `composeSet` reranks by search
+      score + critic score + photo overlap with options already kept.
+- [x] 4. `ak14 taste <runDir>... --source <folder> --out <dir>`: recompose copies (never touch
+      runs/), render, write one sheet per option, critic report (md + json).
+- [x] 5. Judge loop: Claude judges before/after sheets on the 4 stored runs, records verdicts
+      (would post yes/almost/no + defect tags) in the eval ratings format, tunes weights.
+- [ ] 6. Model judge: point the existing ArtDirector judge at template-first top-K candidates
+      (it currently skips them). Off by default; enable only if it agrees with the verdicts.
+- [x] 7. E2E tests: look-alikes never adjacent when an alternative exists; critic flags a dead-space
+      card; rerank stays deterministic. Full `swift test` + iOS device build.
+
+### Review (2026-11-05)
+- Built: `TasteCritic` (dead space, face size, look-alike neighbours, monotony, weak cover);
+  feature-print distances stored per run in `cache/visual-distances.json` so reroll/recompose
+  replay what the first composition saw; top-8 rerank in `composeSet` (score - critic - 3.0 x
+  overlap); look-alikes count once toward a moment and pay a penalty inside the search; covers
+  compete (planner rank costs 0.75/step, gated unplanned openers pay 1.5); `ak14 taste
+  review|verdict|summary`.
+- Results on copies of 4 stored runs (originals untouched): mean critic cost of designed options
+  7.95 -> 3.07. Claude verdicts on 9 designed options: before 9 no; after 1 yes, 7 almost, 1 no.
+  Critic agrees with verdicts on 87/87 decisive pairs -- biased, since the same agent wrote the
+  critic and judged; owner verdicts are the real check.
+- Remaining defects are mostly upstream of composition: mixed-event selection in legacy runs,
+  a planner-chosen off-story cover (6d87c2 c2), weak covers when another option took the strongest
+  portrait, an occasional lone landscape card, small default cover type.
+- Verification: full `swift test --jobs 2` 206/206 passed; iOS device build succeeded.
+  `sixtyPhotoPoolStaysInsideTheSimulatorGuard` (0.8 s wall clock) runs 0.36 s alone, 0.69 s in
+  the suite, and failed at 1.2-1.4 s when the machine was heavily loaded (load avg 8-9).
+- Not done: item 6 (model judge on top-K) needs paid calls and should be enabled only once it
+  agrees with owner verdicts.

@@ -75,12 +75,16 @@ public struct ReductionResult: Codable, Sendable {
             let alternativesForCluster = safeMembers.filter { $0 != candidate.assetID }
             guard !alternativesForCluster.isEmpty else { continue }
             cluster.memberAssetIDs = safeMembers
-            let bestID = alternativesForCluster.max { lhs, rhs in
-                let left = config.technicalScore(features[lhs]), right = config.technicalScore(features[rhs])
-                return left == right ? lhs > rhs : left < right
-            }!
-            cluster.representativeAssetID = bestID
-            if let alternate = CandidateRanker.rank(photos: photos, features: features, clusters: [cluster],
+            // Surface the strongest alternate by the same balanced score used for the
+            // shortlist, rather than selecting solely by technical quality. This gives
+            // triage a chance to recognize a characterful frame in the burst.
+            cluster.representativeAssetID = alternativesForCluster[0]
+            let alternateClusters = alternativesForCluster.map { id -> ShotCluster in
+                var alternateCluster = cluster
+                alternateCluster.representativeAssetID = id
+                return alternateCluster
+            }
+            if let alternate = CandidateRanker.rank(photos: photos, features: features, clusters: alternateClusters,
                                                      junk: junkByID, config: config).first {
                 alternatives.append(alternate)
             }

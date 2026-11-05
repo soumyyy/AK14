@@ -6,7 +6,7 @@ struct AK14App: App {
         WindowGroup {
             ImportReviewView()
                 .preferredColorScheme(.dark)
-                .background(Color.black.ignoresSafeArea())
+                .background(AK14Palette.canvas.ignoresSafeArea())
         }
     }
 }

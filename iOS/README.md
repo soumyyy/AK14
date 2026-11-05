@@ -6,13 +6,13 @@ The app targets iOS 26 or newer. It imports selected Photos originals into app s
 
 For an iPhone development install, sign in to Xcode with the Apple ID for your development team. Select that team for both `AK14iOS` and `AK14ShareExtension`, and enable the `group.com.ak14.app` App Group for both targets in Signing & Capabilities. Both development provisioning profiles must include that App Group. The device must have Developer Mode enabled.
 
-The simulator smoke test is:
+Use a connected physical iPhone for UI verification. Do not boot or use a simulator. Set `AK14_DEVICE_ID` to the paired physical iPhone identifier shown by `xcrun devicectl list devices`, unlock the phone, and keep floating call/video windows clear of the app controls. The editor smoke tests seed their own three-photo batch:
 
 ```sh
 xcodebuild -project AK14iOS.xcodeproj -scheme AK14iOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.2' \
-  -only-testing:AK14iOSUITests/ImportGenerateReviewUITests \
-  test CODE_SIGNING_ALLOWED=NO
+  -destination "id=$AK14_DEVICE_ID" \
+  -only-testing:AK14iOSUITests/EditorUITests \
+  -jobs 1 test
 ```
 
-The UI test exercises Photos permission, import, local generation, review, and opening the editor. It requires photos in the simulator's recent library. For development installs, do not put an OpenAI key or shared invite token in the app bundle.
+The editor tests exercise local generation, direct editing, adjustments, undo/redo, and saving. The separate import test selects two library photos explicitly. Save tests handle the first-time Add to Photos permission prompt. For development installs, do not put an OpenAI key or shared invite token in the app bundle.

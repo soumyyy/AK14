@@ -18,6 +18,9 @@ public struct CompositionContext: Sendable {
     /// Imported page arrangements shared by composition, scoring, and judging.
     public var vocabulary: [DesignedSet]
     public var pages: [DesignedSet]
+    /// Feature-print distances between candidate photos (lower = more alike). Empty when the
+    /// platform has none; the taste critic then skips its look-alike check.
+    public var visualDistances: [AssetPair: Double] = [:]
 
     public init(aspect: CarouselAspect, photos: [AssetID: PhotoRecord], features: [AssetID: PhotoFeatures],
                 triage: [AssetID: TriageScore], flagged: Set<AssetID>, sequenceIntent: [AssetID: SequenceIntent],
@@ -38,9 +41,13 @@ public struct CompositionContext: Sendable {
 /// several whole compositions through the layout engine and keeps one of the best. Every direction, and the
 /// baseline, is held to the same scoring.
 public enum ComposerEngine {
-    public static let version = "composer-2"
+    public static let version = "composer-3"
     static let candidateCount = 6
     public static let minimumPagesPerAspect = 20
+    /// Finished candidates per family that the taste critic compares.
+    static let tasteCandidates = 8
+    /// Cost of an option sharing all its photos with an option already kept (Jaccard 1.0).
+    static let optionOverlap = 3.0
 
     public struct Composition: Sendable {
         public var plan: CarouselPlan
@@ -95,15 +102,29 @@ public enum ComposerEngine {
                 func bestSearch(_ direction: Direction) -> PageSearch.Result? {
                     let families = PageSearch.candidateFamilies(pages, photos: direction.orderedAssetIDs, context: context)
                         .filter { !usedFamilies.contains($0) }
-                    let results = families.compactMap {
-                        PageSearch.search(direction, id: id, family: $0, pages: pages, context: context,
-                                          seed: seed, excludedCovers: usedCovers)
+                    let results = families.flatMap {
+                        PageSearch.top(direction, id: id, family: $0, pages: pages, context: context,
+                                       seed: seed, excludedCovers: usedCovers, limit: tasteCandidates)
                     }.filter { result in
                         // Keep-order fixes the opener; family diversity still applies.
                         let coverIsDistinct = context.keepOrder || (result.plan.coverAssetID.map { !usedCovers.contains($0) } ?? false)
                         return coverIsDistinct && (!context.keepOrder || result.plan.photoAssetIDs == direction.orderedAssetIDs)
                     }
-                    return results.max(by: { $0.score != $1.score ? $0.score < $1.score : $0.family > $1.family })
+                    // Rerank finished candidates by how they look, and by how much they repeat the
+                    // photos of options already kept, so options are real alternatives.
+                    let keptPhotos = kept.map { Set($0.photoAssetIDs) }
+                    let scored = results.enumerated().map { index, result -> (result: PageSearch.Result, total: Double, index: Int) in
+                        let critique = TasteCritic.review(result.plan, context: context)
+                        let photos = Set(result.plan.photoAssetIDs)
+                        let overlap = keptPhotos.map { other in
+                            Double(photos.intersection(other).count) / Double(max(1, photos.union(other).count))
+                        }.max() ?? 0
+                        return (result, result.score - critique.cost - optionOverlap * overlap, index)
+                    }
+                    return scored.max(by: {
+                        $0.total != $1.total ? $0.total < $1.total
+                            : $0.result.family != $1.result.family ? $0.result.family > $1.result.family : $0.index > $1.index
+                    })?.result
                 }
                 var fallbackDirection = direction
                 if !context.keepOrder {

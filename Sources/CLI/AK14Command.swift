@@ -40,6 +40,18 @@ struct AK14Command {
                 print("Also delete: the participant's intake photo folder, any folders you exported slides to, and Studio's remembered source folder (Runs > Source folder… is per run).")
             case .versions:
                 for (k, v) in Versions.all.sorted(by: { $0.key < $1.key }) { print("\(k)\t\(v)") }
+            case .tasteReview(let dirs, let source, let out, let cache):
+                print(try TasteCommand.review(runDirectories: dirs, source: source, out: out, cache: cache))
+            case .tasteVerdict(let dir, let run, let option, let stage, let rating, let tags, let note, let rater):
+                try TasteCommand.verdict(directory: dir, run: run, option: option, stage: stage, rating: rating,
+                                         tags: tags, note: note, rater: rater)
+                print("verdict recorded")
+            case .tasteSummary(let dir, let rater):
+                print(try TasteCommand.summary(directory: dir, rater: rater))
+            case .tastePage(let dir, let rater):
+                print(try TasteCommand.page(directory: dir, rater: rater).path)
+            case .tasteImport(let dir, let file):
+                print("imported \(try TasteCommand.importVerdicts(directory: dir, file: file)) verdicts")
             case .evalPairs(let dirs, let out, let seed):
                 try EvalCommand.pairs(runDirectories: dirs, out: out, seed: seed)
                 print(out.appending(path: "evalset.json").path)

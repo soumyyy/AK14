@@ -157,9 +157,35 @@ private func run(_ o: RunOptions, now: Date = Date()) async throws -> RunStore {
     let index = try store.read(IngestResult.self, from: "input-index.json")
     #expect(index.photos[0].metadata.location == nil)
     #expect(index.photos[0].metadata.hasLocation)
+    // Stage durations may legitimately start with the same digits as GPS coordinates.
+    // Exercise that collision explicitly, then inspect JSON fields rather than number fragments.
+    var manifest = try store.read(RunManifest.self, from: "manifest.json")
+    manifest.stageTimings = [StageTiming(stage: "analysis", seconds: 15.4989),
+                             StageTiming(stage: "render", seconds: 73.8278)]
+    try store.write(manifest, to: "manifest.json")
+    try ReportCommand.rebuild(runDirectory: store.root)
+    func hasCoordinates(_ value: Any) -> Bool {
+        if let object = value as? [String: Any] {
+            return object.contains { key, child in
+                let key = key.lowercased()
+                if ["latitude", "longitude", "gpslatitude", "gpslongitude", "lat", "lon", "lng", "coordinates"].contains(key) { return true }
+                if key == "location", !(child is NSNull) { return true }
+                return hasCoordinates(child)
+            }
+        }
+        if let items = value as? [Any] { return items.contains(where: hasCoordinates) }
+        return false
+    }
     for file in ["input-index.json", "manifest.json", "cache/features.json", "report.html"] {
         let text = try String(contentsOf: store.url(file), encoding: .utf8)
-        #expect(!text.contains("15.49") && !text.contains("73.82"), "\(file) leaks coordinates")
+        if file.hasSuffix(".json") {
+            #expect(!hasCoordinates(try JSONSerialization.jsonObject(with: Data(text.utf8))), "\(file) leaks coordinates")
+        } else {
+            let withoutTimings = text.replacingOccurrences(of: #"(?s)<h2>Stages</h2>.*?</table>"#,
+                                                           with: "", options: .regularExpression)
+            #expect(!withoutTimings.contains("15.49") && !withoutTimings.contains("73.82"), "\(file) leaks coordinates")
+            #expect(text.contains("15.50 s") && text.contains("73.83 s"))
+        }
     }
 }
 
