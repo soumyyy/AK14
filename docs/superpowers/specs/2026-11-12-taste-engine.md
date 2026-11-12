@@ -130,7 +130,31 @@ agreed on 2 of the 5 and differed by one or two steps on 3. A single yes/almost/
 noisy; blind A/B pairs are the measure to trust. The rate page now asks once for an unchanged
 option. One note: the last image of 3c0f61 c2 "is not aesthetic".
 
-## 10. Not built
+## 10. How the people come out
+
+Owner, 2026-11-12: a photo is also judged by how the people in it come out (face, posture,
+unflattering frames). Before this, the screening model flagged only other people's bad moments,
+flagged 0 to 3 of 88 photos, and the flag only kept a photo off the cover.
+
+The screening model (triage v5) now answers, for every photo, "would each prominent person, the
+owner included, be glad this exact frame was posted?": none, good, ok or poor. Poor means eyes
+shut, mid-word, a grimace, slumped or awkward posture, an unkind angle, a hidden face, or someone
+not ready. One such person makes a group frame poor. It is about the moment, not attractiveness.
+
+| Where | Effect |
+|---|---|
+| Ranking | poor lowers a photo's score by 30%, good raises it by 8% |
+| Planning pool | poor photos are dropped first |
+| Planner (v12) | sees the mark; must not choose poor; prefers good within a moment |
+| Cover | a poor photo is never a cover |
+| Contract | "everyone shown comes out well" fails if a poor photo is shown |
+| Bursts (on device) | the frame kept is judged half by its worst readable face, not only the average |
+
+Two paid runs, 2026-11-12: 6 and 7 of 88 photos marked poor, 5 the same in both, none used. The
+four viewed by eye were fair: a from-below selfie mid-word, a face hidden behind another person,
+two with faces covered by headsets. The burst change is not measured.
+
+## 11. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.
 - In-app like or cut marks, and a side-by-side option view.

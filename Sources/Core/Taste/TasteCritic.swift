@@ -20,6 +20,7 @@ public enum TasteCritic {
         case monotony
         case weakCover = "weak-cover"
         case mixedScene = "mixed-scene"
+        case peopleLook = "people-look"
     }
 
     public struct Finding: Codable, Sendable, Equatable {
@@ -60,16 +61,20 @@ public enum TasteCritic {
         /// Two photos on one slide from different settings. The search already charges this in
         /// full, so the review only breaks ties; together they stay under a slide over the limit.
         public static let mixedScene = 0.9
+        /// A photo the triage marked as unkind to someone in it.
+        public static let peopleLook = 6.0
     }
 
     public static func review(_ plan: CarouselPlan, context: CompositionContext) -> Report {
         let slides = plan.slides.compactMap { $0.placement?.slide }
         guard slides.count == plan.slides.count else { return Report(findings: [], coverage: []) }
-        return review(slides, features: context.features, distances: context.visualDistances, photos: context.photos)
+        let poor = Set(context.triage.filter { $0.value.peopleComeOutBadly }.keys)
+        return review(slides, features: context.features, distances: context.visualDistances, photos: context.photos, poorPeople: poor)
     }
 
     public static func review(_ slides: [ResolvedSlide], features: [AssetID: PhotoFeatures],
-                              distances: [AssetPair: Double], photos records: [AssetID: PhotoRecord] = [:]) -> Report {
+                              distances: [AssetPair: Double], photos records: [AssetID: PhotoRecord] = [:],
+                              poorPeople: Set<AssetID> = []) -> Report {
         var findings: [Finding] = []
         var coverage: [Double] = []
         var dominant: [Double] = []
@@ -79,6 +84,10 @@ public enum TasteCritic {
             let covered = Self.coverage(photos)
             coverage.append(covered)
             dominant.append(photos.map { $0.frame.width * $0.frame.height }.max() ?? 0)
+            if photos.contains(where: { $0.assetID.map(poorPeople.contains) ?? false }) {
+                findings.append(Finding(kind: .peopleLook, slide: index, cost: Weights.peopleLook,
+                                        detail: "someone in this photo does not come out well"))
+            }
 
             // A lone photo on a mostly empty page. Multi-photo pages use white space on purpose,
             // and a cover title can own the empty band.

@@ -97,7 +97,7 @@ public struct ArtDirector: Sendable {
         out.triage = await triage(input, &out)
         // 2. Planning pool
         out.pool = input.selectPool(out.triage)
-        let flagged = Set(out.triage.filter { !$0.value.safety.isEmpty }.keys)
+        let flagged = Set(out.triage.filter { !$0.value.safety.isEmpty || $0.value.peopleComeOutBadly }.keys)
             .union(input.shortlist.filter { !$0.localFlags.isEmpty }.map(\.assetID))
 
         // 3. Planning with bounded repair / retry
@@ -267,7 +267,8 @@ public struct ArtDirector: Sendable {
             }
             for item in items where pending.contains(where: { $0.assetID == item.id }) {
                 result[item.id] = TriageScore(emotionalValue: item.emotionalValue, imperfection: item.imperfection,
-                                              safety: item.safety, tags: item.tags, confidence: item.confidence)
+                                              safety: item.safety, tags: item.tags, confidence: item.confidence,
+                                              people: item.people)
             }
             pending = pending.filter { result[$0.assetID] == nil }
         }
@@ -305,6 +306,7 @@ public struct ArtDirector: Sendable {
             if let t = triage[id] {
                 line += " | emotional \(t.emotionalValue)/5, imperfection \(t.imperfection)"
                 if !t.tags.isEmpty { line += ", tags \(t.tags.joined(separator: " "))" }
+                if let people = t.people, people != "none" { line += ", people \(people)" }
                 if !t.safety.isEmpty { line += ", SAFETY \(t.safety.joined(separator: " "))" }
             }
             if !card.localFlags.isEmpty { line += " | SAFETY \(card.localFlags.joined(separator: " ")) (never use as a cover)" }
@@ -470,6 +472,7 @@ private struct TriageEnvelope: Decodable {
         let safety: [String]
         let tags: [String]
         let confidence: String
+        let people: String?
     }
     let results: [Item]
 }

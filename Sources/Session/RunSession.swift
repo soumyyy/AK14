@@ -327,7 +327,7 @@ public final class RunSession: @unchecked Sendable {
         let triage = Dictionary(uniqueKeysWithValues: concepts.triage.map { (AssetID(rawValue: $0.key), $0.value) })
         let spine = concepts.spine
         var context = CompositionContext(aspect: manifest.aspectRatio, photos: photos, features: features, triage: triage,
-                                  flagged: Set(triage.filter { !$0.value.safety.isEmpty }.keys),
+                                  flagged: Set(triage.filter { !$0.value.safety.isEmpty || $0.value.peopleComeOutBadly }.keys),
                                   sequenceIntent: Dictionary(zip(spine?.orderedAssetIDs ?? [], spine?.sequenceIntent ?? []),
                                                              uniquingKeysWith: { a, _ in a }),
                                   stylePack: stylePack, maxSlides: concepts.requestedSlides, exactSet: manifest.exactSet, keepOrder: manifest.keepOrder, storyHint: manifest.storyHint,

@@ -92,6 +92,24 @@ import TestSupport
                                           components: RankComponents(penalty: 0, base: 0.8), score: 0.8)],
                                           triage: [lowID: lowScore], config: config)[0]
     #expect(CandidateRanker.isWeakTriageCandidate(low))
+
+    // A strong moment in which someone comes out badly ranks below a plainer frame where they look
+    // fine, leaves the planning pool first, and is a contract finding if it is ever shown.
+    let poorID = AssetID(rawValue: "poor"), fineID = AssetID(rawValue: "fine")
+    let people = CandidateRanker.applyTriage(
+        [poorID, fineID].map { RankedCandidate(assetID: $0, clusterID: $0.rawValue, clusterSize: 1,
+                                               components: RankComponents(penalty: 0, base: 0.6), score: 0.6) },
+        triage: [poorID: TriageScore(emotionalValue: 4, imperfection: "neutral", safety: [], tags: ["candid"], confidence: "high", people: "poor"),
+                 fineID: TriageScore(emotionalValue: 3, imperfection: "neutral", safety: [], tags: [], confidence: "high", people: "good")],
+        config: config)
+    #expect(people.map(\.assetID) == [fineID, poorID])
+    #expect(CandidateRanker.isWeakTriageCandidate(people[1]) && !CandidateRanker.isWeakTriageCandidate(people[0]))
+    let slide = ResolvedSlide(index: 0, primitive: .fullBleed, requestedPrimitive: .fullBleed, background: "white", grain: 0, filmEdge: false,
+        elements: [ResolvedElement(kind: .photo, assetID: poorID, text: nil, frame: UnitRect(x: 0, y: 0, width: 1, height: 1),
+                                   rotationDegrees: 0, crop: nil, zIndex: 0, opacity: 1, border: 0, shadow: false)], warnings: [])
+    #expect(TasteCritic.review([slide], features: [:], distances: [:], poorPeople: [poorID]).findings.contains { $0.kind == .peopleLook })
+    let stored = try JSONDecoder().decode(TriageScore.self, from: Data(#"{"emotionalValue":3,"imperfection":"neutral","safety":[],"tags":[],"confidence":"high"}"#.utf8))
+    #expect(stored.people == nil && !stored.peopleComeOutBadly, "runs triaged before the field existed still load")
 }
 
 @Test func triageCanReselectAUsableAlternateWithinABurst() throws {

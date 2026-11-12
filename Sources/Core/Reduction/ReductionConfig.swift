@@ -39,7 +39,11 @@ public struct ReductionConfig: Codable, Sendable, Equatable {
         let sharp = sharp01(f) ?? 0.5
         let faces = f?.faces ?? []
         let qualities = faces.compactMap(\.captureQuality)
-        let faceQuality = qualities.isEmpty ? 0.5 : qualities.reduce(0, +) / Double(qualities.count)
+        // Among near-identical frames, the one to keep is the one where nobody prominent is caught
+        // badly: a group is judged half by its average face and half by its worst readable one.
+        let mean = qualities.isEmpty ? 0.5 : qualities.reduce(0, +) / Double(qualities.count)
+        let worst = faces.filter { $0.box.height >= 0.06 }.compactMap(\.captureQuality).min() ?? mean
+        let faceQuality = 0.5 * mean + 0.5 * worst
         let facePresence = min(1, Double(faces.count) / 2)
         let faceArea = min(1, faces.reduce(0) { $0 + $1.box.width * $1.box.height } / 0.20)
         let people = faces.isEmpty ? 0.5 : 0.65 * faceQuality + 0.20 * facePresence + 0.15 * faceArea

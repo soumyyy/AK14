@@ -425,3 +425,18 @@ type voice, a real cover, no mixed-event slides.
 - iOS device build succeeded. Nothing run on the phone; the Straighten slider is untested by hand.
 - Levelling qualifies on 3 of 412 photos; no composed option has used it yet.
 - vision-4 re-analyses every photo once (cache key changed).
+
+## How the people come out (2026-11-12)
+
+- [x] Triage v5 marks each photo none, good, ok or poor for how its people come out
+- [x] The mark moves ranking, the planning pool, the planner (v12), covers and the contract
+- [x] Burst choice weighs the worst readable face
+- [x] Two paid runs; review set in `.ak14-cache/taste/c9`
+
+### Review
+
+- Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
+- 6 and 7 of 88 photos marked poor; none used; four checked by eye and fair.
+- c9 contract: 1 broken rule (a05714 c2 slide 5, photos from two settings on one slide).
+- "The wedding day" run chose hill photos and no wedding photo. Not investigated.
+- Not verified: no owner rating of c9; nothing run on the phone.

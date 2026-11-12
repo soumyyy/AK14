@@ -17,6 +17,9 @@ extension TasteCommand {
         Rule(name: "photos sharing a slide share a setting") { _, findings in
             findings.filter { $0.kind == .mixedScene }.map { $0.slide + 1 }
         },
+        Rule(name: "everyone shown comes out well") { _, findings in
+            findings.filter { $0.kind == .peopleLook }.map { $0.slide + 1 }
+        },
         Rule(name: "the cover photo fills at least half the page") { _, findings in
             findings.filter { $0.kind == .weakCover }.map { $0.slide + 1 }
         },

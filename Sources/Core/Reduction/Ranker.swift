@@ -7,10 +7,15 @@ public struct TriageScore: Codable, Sendable, Equatable {
     public var safety: [String]
     public var tags: [String]
     public var confidence: String
-    public init(emotionalValue: Int, imperfection: String, safety: [String], tags: [String], confidence: String) {
+    /// How the people in the frame come out: none | good | ok | poor. Nil on runs triaged before it existed.
+    public var people: String?
+    public init(emotionalValue: Int, imperfection: String, safety: [String], tags: [String], confidence: String,
+                people: String? = nil) {
         self.emotionalValue = emotionalValue; self.imperfection = imperfection; self.safety = safety
-        self.tags = tags; self.confidence = confidence
+        self.tags = tags; self.confidence = confidence; self.people = people
     }
+    /// Someone prominent would not thank you for posting this frame.
+    public var peopleComeOutBadly: Bool { people == "poor" }
 }
 
 public struct RankComponents: Codable, Sendable, Equatable {
@@ -102,8 +107,11 @@ public enum CandidateRanker {
             let characterTags: Set<String> = ["candid", "characterful", "gesture", "portrait", "personality"]
             let hasCharacterTag = !characterTags.isDisjoint(with: Set(t.tags.map { $0.lowercased() }))
             let character = hasCharacterTag ? 0.05 : 0
+            // How the people come out outweighs an accident: a strong moment with someone mid-blink
+            // is still a photo that person would not post.
+            let people = t.people == "poor" ? -0.30 : t.people == "good" ? 0.08 : 0
             let adj = min(config.triageMaxAdjustment, max(-config.triageMaxAdjustment,
-                          config.triageMaxAdjustment * (emotion - 2.5) / 2.5 + imperfection + character))
+                          config.triageMaxAdjustment * (emotion - 2.5) / 2.5 + imperfection + character + people))
             r.triage = t
             r.adjustedScore = r.score * (1 + adj)
             return r
@@ -113,6 +121,7 @@ public enum CandidateRanker {
     /// Low emotional ratings are a soft pool filter. Explicit character cues and useful imperfections
     /// keep candid frames eligible; local junk rejection remains authoritative upstream.
     public static func isWeakTriageCandidate(_ candidate: RankedCandidate) -> Bool {
+        if candidate.triage?.peopleComeOutBadly == true { return true }
         guard let triage = candidate.triage, triage.emotionalValue <= 1 else { return false }
         if triage.imperfection == "useful" { return false }
         let cues: Set<String> = ["candid", "characterful", "gesture", "portrait", "personality"]

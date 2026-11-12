@@ -19,6 +19,7 @@ enum Schemas {
             ("emotionalValue", .integer(0, 5)),
             ("imperfection", .str(["useful", "neutral", "accident"])),
             ("safety", .arr(.str(["blink", "unflattering", "awkwardCrop", "sensitive"]))),
+            ("people", .str(["none", "good", "ok", "poor"])),
             ("tags", .arr(.str(triageTags))),
             ("confidence", .str(["low", "medium", "high"])),
         ])))])
