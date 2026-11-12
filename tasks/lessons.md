@@ -15,3 +15,32 @@ Deploying the Worker shipped `configVersion: 2` (an additive field). Installed a
 - Before deploying the Worker, run `swift test --filter workerStyleConfigVersionIsSupported`.
 - Additive fields keep the version number. Bump it only alongside a client release that supports the new version.
 - After a deploy, load `/v1/config` with the app's own `StyleConfigClient.fetch`.
+
+## A critic judged by its own author proves nothing (2026-11-05)
+Claude wrote the taste critic and then judged the renders itself: 87/87 agreement. On the owner's
+blind ratings the critic agreed on 60/108 pairs (56%, chance), and the live run 0f4392 went from
+3 yes to 1 yes. Claude's taste (fill the frame, no repeated shots) is not the owner's (story
+coherence, a titled cover, one moment per multi-photo page). Rules:
+- Measure taste changes against blind owner verdicts (`ak14 taste page` + `import`), never self-ratings.
+- Weight the newest real run above legacy runs with mixed-event selections.
+- Same-moment shots on consecutive slides read as a sequence to the owner, not as a repeat.
+
+## Owner ratings do not live in a temp folder (2026-11-12)
+The session scratchpad under /private/tmp is cleaned by macOS after about three days. The
+composer-3 and composer-4 review folders (sheets, layouts, verdicts.json) were deleted, so those
+17 owner verdicts can no longer be tied to layouts. Rules:
+- Review folders the owner will rate go under `.ak14-cache/taste/` (in the repo, git-ignored).
+- Every imported rating file is copied to `docs/taste/` the day it arrives.
+
+## A soft cost cannot be decided at the end of a beam search (2026-11-12)
+The slide limit was charged only on finished paths. Paths that shared a slide paid at once, fell
+out of the 48-wide beam, and every finished path was over the limit; raising the weight changed
+nothing. Rules:
+- Charge a limit as soon as a lower bound proves it broken, and keep a few of the most compact
+  paths in the beam whatever they score.
+- When a weight change has no effect, print the beam (finished paths by slide count) before
+  changing another weight. Three guesses cost more than one histogram.
+
+## A new page role must not reuse an existing role name (2026-11-12)
+Restricting `pageRole == "cover"` to the first slide silently changed every imported cover page
+and failed 20 tests. New behaviour gets a new role (`opener`).

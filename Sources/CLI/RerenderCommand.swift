@@ -19,7 +19,8 @@ enum RerenderCommand {
     /// Re-resolves and re-renders every concept from saved plans and the source folder. Never calls the model.
     /// Renders into a staging directory and swaps only if every slide succeeded, so a failure keeps the old output.
     /// `recompose` first re-runs the page search on the stored directions (legacy plans without one are kept).
-    static func rerender(runDirectory: URL, source: URL, seed: UInt64? = nil, recompose: Bool = false) throws {
+    static func rerender(runDirectory: URL, source: URL, seed: UInt64? = nil, recompose: Bool = false,
+                         cacheDirectory: URL? = nil) throws {
         let store = RunStore.open(runDirectory)
         let manifest = try store.read(RunManifest.self, from: "manifest.json")
         let ingest = try store.read(IngestResult.self, from: "input-index.json")
@@ -34,6 +35,14 @@ enum RerenderCommand {
                 fm.fileExists(atPath: store.url("edits/\(id)").path)
                     || ((try? fm.contentsOfDirectory(atPath: store.url("handoffs").path)) ?? []).contains { $0.hasPrefix("\(id)-") }
             })
+            if let cacheDirectory, !fm.fileExists(atPath: store.url(VisualDistances.file).path) {
+                // Runs made before look-alike distances were stored: compute them once for every
+                // photo a direction may use, and keep them with the run.
+                let candidates = concepts.plans.compactMap(\.direction).flatMap { $0.orderedAssetIDs + $0.moments.flatMap(\.photos) }
+                let byID = Dictionary(features.map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
+                try store.write(VisualDistances.records(FeaturePrintIndex(cacheRoot: cacheDirectory, features: byID)
+                    .distances(among: candidates)), to: VisualDistances.file)
+            }
             let context = try RunSession(runDirectory: runDirectory).compositionContext()
             let directed = concepts.plans.filter { !$0.isBaseline && $0.direction != nil }
             if !directed.isEmpty {

@@ -31,6 +31,18 @@ public final class FeaturePrintIndex: @unchecked Sendable {
         return out
     }
 
+    /// Distances for every pair of `ids` (the taste critic's look-alike check). Duplicates are ignored.
+    public func distances(among ids: [AssetID]) -> [AssetPair: Double] {
+        let unique = Array(Set(ids)).sorted { $0.rawValue < $1.rawValue }
+        var out: [AssetPair: Double] = [:]
+        for i in unique.indices {
+            for j in unique.indices where j > i {
+                if let d = distance(unique[i], unique[j]) { out[AssetPair(unique[i], unique[j])] = d }
+            }
+        }
+        return out
+    }
+
     private func print(_ id: AssetID) -> FeaturePrintObservation? {
         lock.lock(); defer { lock.unlock() }
         if let p = prints[id] { return p }

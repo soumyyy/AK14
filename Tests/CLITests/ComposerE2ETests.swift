@@ -143,7 +143,7 @@ func modelDecidesHowManyDirectionsAndEveryAxisIsHonoured(count: Int) async throw
     func families(_ plan: CarouselPlan) -> Set<String> {
         Set(plan.slides.compactMap(\.placement?.pageID).compactMap { id in
             pages.first { $0.id == id }?.familyID
-        }).subtracting(["layouts", "white-card"])
+        }).subtracting(PageSearch.sharedFamilies.union(["white-card"]))
     }
     #expect(families(plan).count == 1)
     let siblings = session.availableConcepts.filter { $0 != directionID }.compactMap { session.plan($0)?.coverAssetID }
@@ -417,7 +417,8 @@ struct ComposerE2ETests {
     @Test(arguments: [CarouselAspect.portrait4x5, .portrait3x4])
     func composeSetGivesTemplateFirstOptionsFromDifferentFamiliesAndCovers(aspect: CarouselAspect) throws {
         let pages = try StylePackLoader.loadDesignedPages().vocabulary(for: aspect)
-        #expect(pages.count == (aspect == .portrait4x5 ? 73 : 110))
+        // Imported pages retain their measured yield; authored companions add coverage separately.
+        #expect(pages.filter { !$0.id.hasPrefix("ak14-") }.count == (aspect == .portrait4x5 ? 73 : 110))
         let (context, spine, directions) = try realisticRun(aspect: aspect, pages: pages)
         let set = ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: "r1")
         let options = set.plans.filter { !$0.isBaseline }
@@ -425,7 +426,7 @@ struct ComposerE2ETests {
         #expect(options.allSatisfy { $0.slides.allSatisfy { $0.placement != nil || $0.primitive == .hero } })
         let families = options.map { plan in Set(plan.slides.compactMap(\.placement?.pageID).compactMap { id in
             pages.first { $0.id == id }?.familyID
-        }).subtracting(["layouts"]) }
+        }).subtracting(PageSearch.sharedFamilies) }
         #expect(families.allSatisfy { $0.count == 1 })
         #expect(Set(families).count == options.count)
         #expect(Set(set.plans.compactMap(\.coverAssetID)).count == set.plans.count)
@@ -512,8 +513,8 @@ struct ComposerE2ETests {
 
     @Test func exhaustedFamiliesFallBackWithoutReusingPlacements() throws {
         let catalogue = try StylePackLoader.loadDesignedPages().vocabulary(for: .portrait4x5)
-        let family = try #require(catalogue.first { $0.familyID != "layouts" && $0.coverCapable == true }?.familyID)
-        let selected = catalogue.filter { $0.familyID == family || $0.familyID == "layouts" }
+        let family = try #require(catalogue.first { !PageSearch.sharedFamilies.contains($0.familyID) && $0.coverCapable == true }?.familyID)
+        let selected = catalogue.filter { $0.familyID == family || PageSearch.sharedFamilies.contains($0.familyID) }
         // Repeat records with unique ids to exercise the availability threshold with one authored family.
         var pages = selected
         while pages.count < 20 {

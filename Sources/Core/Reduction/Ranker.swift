@@ -44,6 +44,7 @@ public enum CandidateRanker {
         let topLabels = features.values.compactMap { $0.labels.first?.identifier }
         let labelFreq = Dictionary(grouping: topLabels, by: { $0 }).mapValues { Double($0.count) / Double(max(1, topLabels.count)) }
 
+        let recordByID = Dictionary(photos.map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
         var out: [RankedCandidate] = []
         for c in clusters {
             let id = c.representativeAssetID
@@ -55,7 +56,10 @@ public enum CandidateRanker {
                 if f.faces.isEmpty { comp.people = 0 } else {
                     let q = f.faces.compactMap(\.captureQuality)
                     let mean = q.isEmpty ? 0.5 : q.reduce(0, +) / Double(q.count)
-                    comp.people = min(1, 0.5 + 0.5 * mean + (f.faces.count >= 3 ? 0.1 : 0))
+                    // Faces a viewer can read on a phone earn the bonus that used to go to any group of three:
+                    // the owner marked crowded frames ("multiple people in a frame") and tiny faces down.
+                    let readable = (f.faces.map(\.box.height).max() ?? 0) >= 0.1
+                    comp.people = min(1, 0.5 + 0.5 * mean + (readable ? 0.1 : 0))
                 }
                 comp.saliency = min(1, (f.salientRegions.map { $0.width * $0.height }.max() ?? 0) / 0.4)
                 comp.aesthetic = f.aestheticScore.map { ($0 + 1) / 2 }
@@ -65,7 +69,12 @@ public enum CandidateRanker {
                 comp.semantic = semantic
             }
             comp.distinctiveness = 1 - min(1, Double(c.memberAssetIDs.count) / 10)
-            comp.userSignal = 0
+            // Without a profile the slot stays at zero for every photo, as it always has.
+            if let taste = config.taste, !taste.isEmpty {
+                comp.userSignal = taste.signal(for: TasteProfile.traits(of: f, record: recordByID[id]))
+            } else {
+                comp.userSignal = 0
+            }
 
             let w = config.weights
             let pairs: [(Double?, Double)] = [(comp.usability, w.usability), (comp.people, w.people), (comp.saliency, w.saliency),

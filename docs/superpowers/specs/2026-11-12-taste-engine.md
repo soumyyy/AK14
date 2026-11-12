@@ -1,0 +1,111 @@
+# Taste engine
+
+Status: built (2026-11-12, composer-6). Follows `2026-11-07-aesthetic-posts-rethink.md`.
+
+## Goal
+
+AK14 should produce a carousel the owner would post, without the owner correcting it first. The
+owner cannot be asked about every change, so the engine carries their taste in three forms and
+checks itself against each:
+
+| Form | What it holds | Where | Checked by |
+|---|---|---|---|
+| Contract | Rules the owner's ratings imply, as pass/fail checks on a finished option | `Sources/CLI/TasteContract.swift` | `ak14 taste contract <reviewDir>` |
+| Look | One edit per option: ground, type, grade, finish | `Sources/Core/Compose/Look.swift` | E2E tests, review sheets |
+| Profile | What this person keeps and cuts, learned from use | `Sources/Core/Taste/TasteProfile.swift` | E2E test; the ranker's user signal |
+
+Blind owner ratings remain the only ground truth (`tasks/lessons.md`, 2026-11-05). The contract
+is a floor, not a score: passing it means no known complaint is repeated.
+
+## 1. Contract
+
+Each rule cites the rating that produced it.
+
+| Rule | Source |
+|---|---|
+| No photo floats on a blank page | "so many white areas" (6d87c2 c1), dead-space tag (6d87c2 c2) |
+| Photos sharing a slide share a setting | "multiphot have no coherance", mixed-event tag, "bad photo selection for slide 3" |
+| The cover photo fills at least half the page | weak-cover tags |
+| A cover title is large and plainly worded | "cringey cover text" (0f4392 c2) |
+| One ground for the whole option | design rule (not yet rated) |
+| No date captions | design rule (not yet rated) |
+| No near-duplicate on the next slide | composer-4 calibration |
+
+The last three design rules are Claude's and are marked so. If the owner's A/B picks go against
+them, they are removed, not reweighted.
+
+## 2. Look
+
+`Look.of(direction)` reads the style axes; it names no concept.
+
+- **Ground.** Every slide that shows background uses one ground. Textured paper is the default
+  (owner, 2026-11-12). The near-black mat in the cover photo's hue is chosen automatically when
+  the option's photos are dim (median mean luminance below 0.36), where paper would outshine
+  them. Per-photo pastel tints were tried first and read as a slideshow.
+- **Cards.** Square corners. A lone wide photo goes, in order of preference, edge to edge, across
+  two slides, on a full-width square (80% of the slide), or on a full-width 4:3 band.
+- **Type.** The cover title takes the whole band beside the photo, in Instrument Serif, or in
+  tracked capitals when the option is dense or collaged. No script faces.
+- **Words.** `TitleVoice` refuses comma triads and worn words. When the planner offered titles
+  and all were refused, it falls back to the planner's name for the cover's own moment. When the
+  planner offered none, there is no title: a scene label is not a cover line.
+- **Grade.** `CarouselGrade` now reaches template-first options (it needs colour profiles, so
+  legacy runs are unchanged).
+
+## 3. Scene kinship
+
+Two photos share a slide only if they read as one scene. Capture time and feature-print distance
+could not separate the owner's accepted pairs from the rejected ones; the setting can.
+
+`SceneKinship` maps Vision labels to settings (nature, sky, water, dining, ceremony, interior,
+street, ride). Two photos are kin when they share a setting and have the same occasions (dining,
+ceremony, ride, water), or were taken within 20 minutes. A photo with labels but no setting is
+unknown, never a match. Photos with no labels at all give no evidence.
+
+On the stored runs this flags the four original options the owner rated no or almost for
+coherence (6a3c0b c1 and c2, 6d87c2 c1 and c2) and none of the three they rated yes.
+
+It is a soft cost (5.0), below the slide limit (12.0).
+
+## 4. Profile
+
+`TasteProfile` counts kept and cut photos by trait: people (none, one, few, crowd), face size
+(close, mid, far), frame (wide, tall, square) and setting. It stores tallies only.
+
+- **Learning.** On export the app reads the run's interaction log. Photos in the exported
+  carousel are kept. Photos the person deleted, replaced, or lost with a removed slide are cut.
+  A run counts once.
+- **Use.** The ranker's `userSignal` term (weight 0.10, previously always zero) is the mean
+  smoothed keep-rate of a photo's traits; 0.5 with no evidence. A trait needs two observations.
+- **Storage.** `Application Support/AK14/taste-profile.json` on the phone.
+
+The ranker's bonus for three or more faces is now a bonus for a face at least 10% of the frame
+height: the owner marked crowded frames and small faces down.
+
+## 5. Measuring
+
+- `ak14 taste review … --out .ak14-cache/taste/<name>`: recompose copies of stored runs.
+- `ak14 taste contract <dir>`: the rules above, before and after.
+- `ak14 taste ab <dir> <dir> <out>`: blind stored-original vs recomposition, with cut marks.
+- Owner rating files are copied to `docs/taste/` on arrival. Review folders live under
+  `.ak14-cache/taste/`, never in a temp folder.
+
+## 6. Planner (prompt v11)
+
+The planner is told that a moment is one scene in one setting, that faces must read on a phone
+(one group line-up at most, vary people, place and detail), and that a cover title is 1-4 plain
+words naming the place or occasion, or nothing. Three paid runs on 2026-11-12 (about $0.02) gave
+"Hill Country", "Tea Country", "Days in the hills", "Tea gardens", and no title for a story it
+could not name. All seven options pass the contract. They are not yet rated by the owner.
+
+## 7. Owner result
+
+Blind A/B, 2026-11-12, stored original vs composer-6: the recomposition won 4 of 5 rated pairs
+(`docs/taste/owner-preferences-2026-11-12.json`). The loss was 6a3c0b c2, a mixed-occasion legacy
+plan. One note: "the selection of photos could be nicer" (6d87c2 c1).
+
+## 8. Not built
+
+- A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.
+- In-app like or cut marks, and a side-by-side option view.
+- Using the profile in the planner prompt.

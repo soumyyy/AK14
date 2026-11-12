@@ -317,6 +317,8 @@ final class ImportReviewModel {
             recorder(for: option).record("carousel_exported", conceptID: option.id,
                                          after: ["\(slides.count) slides"] + (handoff.map { ["snapshot=\($0)"] } ?? []))
             handedOffRuns.insert(option.runDirectory.standardizedFileURL)
+            let exportedRun = option.runDirectory
+            Task.detached(priority: .utility) { StoryPipeline.learnTaste(from: exportedRun) }
             alert = AlertMessage(title: "Saved to Photos", message: "Saved \(slides.count) slides in order.")
             successfulSaves += 1
         } catch { state = .failed("Could not save slides: \(error.localizedDescription)") }
@@ -473,10 +475,11 @@ struct ImportReviewView: View {
     @State private var isImportingIncomingBatch = false
     @State private var didSeedIncomingBatch = false
     @State private var showAllPhotos = false
+    @State private var showDateRange = false
     @FocusState private var storyHintFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
 
-    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 5)]
+    private let columns = [GridItem(.adaptive(minimum: 120), spacing: 2)]
 
     init(client: ResponsesClient? = nil,
          stylePackProvider: (@Sendable () async throws -> LoadedStylePack)? = nil) {
@@ -547,41 +550,42 @@ struct ImportReviewView: View {
         }
         .tint(AK14Palette.accent)
         .preferredColorScheme(.dark)
-        .background(Color.black.ignoresSafeArea())
+        .background(AK14Palette.canvas.ignoresSafeArea())
     }
 
     private var photosStage: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Choose photos for your story.")
                     .font(.title2.weight(.semibold))
-                modeChoices
+                    .padding(.horizontal, 16)
+                modeChoices.padding(.horizontal, 16)
                 if model.authorization == .authorized || model.authorization == .limited {
                     if model.exactSet {
-                        exactPickerSection
+                        exactPickerSection.padding(.horizontal, 16)
                     } else {
-                        dateControls
-                        selectionHeader
+                        dateControls.padding(.horizontal, 16)
+                        selectionHeader.padding(.horizontal, 16)
                         rangeGrid
                     }
                     if model.authorization == .limited && !model.exactSet {
                         Button("Choose more photos") { model.showLimitedLibraryPicker = true }
                             .font(.footnote)
+                            .padding(.horizontal, 16)
                     }
                 } else {
                     permissionCard
                 }
             }
-            .padding(.horizontal, 18)
             .padding(.top, 8)
-            .padding(.bottom, 18)
+            .padding(.bottom, 12)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(AppBackdrop())
-        .containerBackground(Color.black, for: .navigation)
-        .navigationTitle("Photos")
+        .containerBackground(AK14Palette.canvas, for: .navigation)
+        .navigationTitle("AK14")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.black, for: .navigationBar)
+        .toolbarBackground(AK14Palette.canvas, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) { photoFooter }
         .sheet(isPresented: $model.showSystemPicker) {
@@ -612,8 +616,8 @@ struct ImportReviewView: View {
                 if !newValue, model.assets.isEmpty { Task { await model.loadAssets() } }
             }
         )) {
-            Text("Best of a period").tag(false)
-            Text("Pick exact photos").tag(true)
+            Text("Find the best").tag(false)
+            Text("Pick my photos").tag(true)
         }
         .pickerStyle(.segmented)
         .accessibilityLabel("Photo selection mode")
@@ -627,13 +631,13 @@ struct ImportReviewView: View {
                 Label("Select photos", systemImage: "photo.badge.plus")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(model.state == .importing)
             Toggle("Keep my order", isOn: $model.keepOrder)
                 .accessibilityHint("Uses photos in the order you selected them")
             if model.assets.isEmpty {
-                Text("The photos you select show along the bottom.")
+                Text("Choose the photos you want in your post.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -645,14 +649,22 @@ struct ImportReviewView: View {
             if model.state == .loading {
                 ProgressView("Finding photos…").frame(maxWidth: .infinity, minHeight: 180)
             } else if model.assets.isEmpty {
-                ContentUnavailableView("No photos in this range", systemImage: "photo.on.rectangle.angled",
-                                       description: Text("Choose another range, then find photos."))
-                    .frame(minHeight: 220)
+                ContentUnavailableView {
+                    Label("No photos in this range", systemImage: "photo.on.rectangle.angled")
+                } description: {
+                    Text("Choose another date range or try loading again.")
+                } actions: {
+                    Button("Try again") { Task { await model.loadAssets() } }
+                        .buttonStyle(.bordered)
+                        .disabled(model.state == .importing)
+                }
+                .frame(minHeight: 220)
             } else {
-                LazyVGrid(columns: columns, spacing: 5) {
+                LazyVGrid(columns: columns, spacing: 2) {
                     ForEach(Array(model.assets.enumerated()), id: \.element.localIdentifier) { index, asset in
                         AssetTile(asset: asset, ordinal: index + 1, total: model.assets.count,
-                                  selected: model.selectedIDs.contains(asset.localIdentifier)) {
+                                  selected: model.selectedIDs.contains(asset.localIdentifier),
+                                  showsSelection: model.selectedIDs.count != model.assets.count) {
                             model.toggle(asset)
                         }
                     }
@@ -693,37 +705,49 @@ struct ImportReviewView: View {
 
     private var datePickers: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DatePicker("From", selection: $model.startDate, displayedComponents: .date)
-            DatePicker("To", selection: $model.endDate, displayedComponents: .date)
+            DatePicker("From", selection: $model.startDate, in: ...model.endDate, displayedComponents: .date)
+            DatePicker("To", selection: $model.endDate, in: model.startDate..., displayedComponents: .date)
         }
     }
 
     private var dateControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            datePickers
-            if model.state == .loading {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity)
-            } else if model.assets.isEmpty {
-                // The range loaded (or failed) with nothing to show; offer a manual retry
-                // instead of a "Find photos" button that would otherwise sit on every load.
-                Button {
-                    Task { await model.loadAssets() }
-                } label: {
-                    Label("Retry", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .disabled(model.state == .importing)
+        Button { showDateRange = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar")
+                Text(model.startDate.formatted(.dateTime.month(.abbreviated).day()) + " – "
+                     + model.endDate.formatted(.dateTime.month(.abbreviated).day()))
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                if model.state == .loading { ProgressView().controlSize(.small) }
+                else { Image(systemName: "chevron.down").font(.caption.weight(.semibold)) }
             }
+            .foregroundStyle(AK14Palette.ink)
+            .padding(14)
+            .ak14Card()
         }
-        .padding(14)
-        .ak14Card()
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("dateRangeFilter")
+        .sheet(isPresented: $showDateRange) {
+            NavigationStack {
+                Form { datePickers }
+                    .navigationTitle("Photo dates")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showDateRange = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium])
+        }
         .onChange(of: model.startDate) { _, _ in Task { await model.loadAssets() } }
         .onChange(of: model.endDate) { _, _ in Task { await model.loadAssets() } }
     }
 
     private var selectionHeader: some View {
-        Text("\(model.selectedIDs.count) photos selected")
+        Text(model.selectedIDs.count == model.assets.count
+             ? "\(model.assets.count) photos in this range"
+             : "\(model.selectedIDs.count) photos selected")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("selectionCount")
@@ -733,18 +757,18 @@ struct ImportReviewView: View {
         VStack(spacing: 0) {
             if model.exactSet, !model.selectionOrder.isEmpty {
                 pickedStrip
-                    .background(Color.black)
+                    .background(AK14Palette.canvas)
             }
             if model.state == .importing {
                 HStack(spacing: 12) {
-                    designerPill("Keep processing images")
+                    designerPill("Preparing photos…")
                     Button("Cancel", role: .cancel) { importTask?.cancel() }
                         .accessibilityHint("Stops after the photo currently being copied")
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
-                .background(Color.black)
+                .background(AK14Palette.canvas)
             } else if let failure = model.failureMessage {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(failure, systemImage: "exclamationmark.icloud")
@@ -753,7 +777,7 @@ struct ImportReviewView: View {
                     Button("Retry import") {
                         importTask = Task { if await model.retry() { path.append(.review) } }
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(AK14PrimaryButtonStyle())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18).padding(.vertical, 12)
@@ -769,7 +793,7 @@ struct ImportReviewView: View {
                          ? "Open Settings" : "Choose photos")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(AK14PrimaryButtonStyle())
                 .controlSize(.large)
                 .disabled(model.state == .requestingAccess)
                 .padding(.horizontal, 18).padding(.vertical, 10)
@@ -784,11 +808,11 @@ struct ImportReviewView: View {
                     Text("Continue with \(model.selectedIDs.count) photos")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(AK14PrimaryButtonStyle())
                 .controlSize(.large)
                 .disabled(model.selectedIDs.isEmpty || model.state == .loading || model.state == .requestingAccess)
                 .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(Color.black)
+                .background(AK14Palette.canvas)
                 .accessibilityHint("Copies the selected originals to prepare them for review")
             }
         }
@@ -796,18 +820,18 @@ struct ImportReviewView: View {
 
     private func designerPill(_ title: String, label: String? = nil) -> some View {
         HStack(spacing: 8) {
-            if title == "Keep processing images" {
-                ProgressView().controlSize(.small).tint(.black)
+            if title == "Preparing photos…" {
+                ProgressView().controlSize(.small).tint(AK14Palette.ink)
             }
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .accessibilityLabel(label ?? title)
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(AK14Palette.ink)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(AK14Palette.field, in: Capsule())
+        .background(AK14Palette.surface, in: Capsule())
         .accessibilityAddTraits(.updatesFrequently)
     }
 
@@ -820,10 +844,10 @@ struct ImportReviewView: View {
             }
         }
         .background(AppBackdrop())
-        .containerBackground(Color.black, for: .navigation)
+        .containerBackground(AK14Palette.canvas, for: .navigation)
         .navigationTitle("Review")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.black, for: .navigationBar)
+        .toolbarBackground(AK14Palette.canvas, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) { if !model.isGenerating { reviewFooter } }
     }
@@ -941,18 +965,20 @@ struct ImportReviewView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("What was this?").font(.headline)
-                    TextField("Munnar trip with my cousins — the misty hike is the highlight", text: $model.storyHint, axis: .vertical)
-                        .lineLimit(3...6)
+                    TextField("A few words about the day…", text: $model.storyHint, axis: .vertical)
+                        .lineLimit(2...4)
                         .focused($storyHintFocused)
                         .accessibilityLabel("Story hint")
                         .accessibilityIdentifier("storyHintField")
                         .onChange(of: model.storyHint) { _, value in
                             if value.count > 280 { model.storyHint = String(value.prefix(280)) }
                         }
-                    Text("\(model.storyHint.count)/280")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityLabel("\(model.storyHint.count) of 280 characters")
+                    if model.storyHint.count > 240 {
+                        Text("\(model.storyHint.count)/280")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .accessibilityLabel("\(model.storyHint.count) of 280 characters")
+                    }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -979,7 +1005,7 @@ struct ImportReviewView: View {
                     Image(systemName: showAllPhotos ? "chevron.up" : "chevron.down")
                         .font(.subheadline.weight(.semibold))
                 }
-                .foregroundStyle(AK14Palette.cream)
+                .foregroundStyle(AK14Palette.ink)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Selected photos")
@@ -993,18 +1019,16 @@ struct ImportReviewView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {
                         ForEach(model.records.prefix(12)) { record in
-                            ImportedThumbnail(record: record, folder: folder, side: 84)
+                            ImportedThumbnail(record: record, folder: folder, side: 104)
                         }
                     }
                     .padding(.vertical, 2)
                 }
                 .scrollIndicators(.hidden)
-                .frame(height: 88)
+                .frame(height: 108)
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ak14Card()
     }
 
     private var localModeExplanation: some View {
@@ -1125,11 +1149,11 @@ struct ImportReviewView: View {
     private var reviewFooter: some View {
         VStack(spacing: 0) {
             if model.isPreparingOccasions {
-                designerPill("Keep processing images")
+                designerPill("Preparing photos…")
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
-                    .background(Color.black)
-                    .accessibilityLabel("Generation progress: Keep processing images")
+                    .background(AK14Palette.canvas)
+                    .accessibilityLabel("Generation progress: Preparing photos")
             }
             if let failure = model.failureMessage {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1139,7 +1163,7 @@ struct ImportReviewView: View {
                     Button("Retry generation") {
                         generateTask = Task { if await model.retry() { path.append(.options) } }
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(AK14PrimaryButtonStyle())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18).padding(.vertical, 12)
@@ -1152,9 +1176,9 @@ struct ImportReviewView: View {
                 } label: {
                     Text("Create options").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent).controlSize(.large)
+                .buttonStyle(AK14PrimaryButtonStyle()).controlSize(.large)
                 .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(Color.black)
+                .background(AK14Palette.canvas)
                 .disabled(model.isPreparingOccasions)
             }
         }
@@ -1188,18 +1212,14 @@ struct ImportReviewView: View {
                     }
                 }
                 Section("AI-assisted planning") {
-                    TextField("Worker URL", text: $model.workerBaseURL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    SecureField("Invite token", text: $model.workerInviteToken)
+                    SecureField("Invite code", text: $model.workerInviteToken)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Text("Your invite token is saved securely on this device. The Worker URL is saved in app preferences.")
+                    Text("Your invite code is stored securely on this device.")
                         .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section {
-                    Text(model.hasWorkerConfig
-                         ? "AI-assisted planning is available. Creating options sends selected small thumbnails and short descriptions to the AK14 Worker and OpenAI. Full-resolution originals stay on this device."
-                         : "Add your HTTPS Worker URL and invite token to enable AI-assisted planning. HTTP localhost is available for simulator development.")
-                        .font(.callout)
+                    DisclosureGroup("Advanced connection settings") {
+                        TextField("Worker URL", text: $model.workerBaseURL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    }
                 }
             }
             .onChange(of: model.workerBaseURL) { _, value in
@@ -1209,12 +1229,12 @@ struct ImportReviewView: View {
                 WorkerInviteToken.save(value)
             }
             .scrollContentBackground(.hidden)
-            .background(Color.black)
+            .background(AK14Palette.canvas)
             .preferredColorScheme(.dark)
-            .presentationBackground(Color.black)
+            .presentationBackground(AK14Palette.canvas)
             .navigationTitle("Story settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.black, for: .navigationBar)
+            .toolbarBackground(AK14Palette.canvas, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1266,7 +1286,7 @@ private struct EventCover: View {
 
 private struct AppBackdrop: View {
     var body: some View {
-        Color.black.ignoresSafeArea()
+        AK14Palette.canvas.ignoresSafeArea()
     }
 }
 
@@ -1275,6 +1295,7 @@ private struct AssetTile: View {
     let ordinal: Int
     let total: Int
     let selected: Bool
+    var showsSelection = true
     let action: () -> Void
     @State private var image: UIImage?
 
@@ -1288,19 +1309,18 @@ private struct AssetTile: View {
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? Color.accentColor : .white.opacity(0.7))
-                        .symbolEffect(.bounce, value: selected)
-                        .padding(5)
-                        .glassEffect(.regular.tint(AK14Palette.pine.opacity(0.35)).interactive(), in: Circle())
-                        .padding(7)
+                    if showsSelection {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(selected ? AK14Palette.canvas : AK14Palette.ink,
+                                             selected ? AK14Palette.accent : Color.gray)
+                            .padding(7)
+                    }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 9))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 9)
-                        .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 3)
+                    Rectangle()
+                        .strokeBorder(selected && showsSelection ? AK14Palette.accent : .clear, lineWidth: 2)
                 }
             }
             .aspectRatio(1, contentMode: .fit)
@@ -1371,13 +1391,13 @@ private struct ImportedThumbnail: View {
     let record: PhotoRecord
     let folder: URL
     var side: CGFloat = 116
-    var cornerRadius: CGFloat = 12
+    var cornerRadius: CGFloat = 2
     @State private var image: UIImage?
 
     var body: some View {
         Group {
             if let image { Image(uiImage: image).resizable().scaledToFill() }
-            else { Rectangle().fill(Color.white.opacity(0.08)).overlay(ProgressView()) }
+            else { Rectangle().fill(AK14Palette.surface).overlay(ProgressView()) }
         }
         .frame(width: side, height: side).clipped().clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .accessibilityLabel(record.metadata.capturedAt?.formatted(date: .abbreviated, time: .omitted) ?? "Selected photo")
@@ -1393,6 +1413,7 @@ private struct ImportedThumbnail: View {
 }
 
 private struct OptionsReviewStage: View {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Bindable var model: ImportReviewModel
     /// One EditorModel per option, kept alive for the whole session on this screen so switching
     /// back to a previously-opened option reuses it instead of re-rendering from scratch.
@@ -1418,32 +1439,31 @@ private struct OptionsReviewStage: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text("Choose an option")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-            optionPicker
-            if showFallbackBanner { fallbackBanner }
-            if let option {
-                if let editorModel = currentEditorModel {
-                    CanvasEditorView(model: editorModel).id(editorKey)
-                } else {
-                    ProgressView("Opening…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if verticalSizeClass == .compact {
+                HStack(spacing: 0) {
+                    editorContent
+                    VStack(spacing: 12) {
+                        optionControls
+                        Spacer(minLength: 0)
+                        actionFooter
+                    }
+                    .frame(width: 220)
                 }
             } else {
-                ContentUnavailableView("No options available", systemImage: "photo.stack", description: Text("Create a story to swipe through its slides."))
+                VStack(spacing: 0) {
+                    optionControls
+                    editorContent
+                }
             }
         }
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppBackdrop())
-        .containerBackground(Color.black, for: .navigation)
-        .navigationTitle("Options")
+        .containerBackground(AK14Palette.canvas, for: .navigation)
+        .navigationTitle("Your carousel")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.black, for: .navigationBar)
+        .toolbarBackground(AK14Palette.canvas, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .overlay(alignment: .topLeading) {
             if let option {
@@ -1452,7 +1472,9 @@ private struct OptionsReviewStage: View {
                     .accessibilityIdentifier("interactionLogPath")
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 8) { actionFooter }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if verticalSizeClass != .compact { actionFooter }
+        }
         .sheet(isPresented: $sharePresented) { ActivityShareSheet(items: shareURLs, onCompletion: shareFinished) }
         .sensoryFeedback(.success, trigger: model.successfulSaves)
         .onChange(of: editorKey) { old, _ in
@@ -1471,11 +1493,38 @@ private struct OptionsReviewStage: View {
         }
     }
 
+    private var optionControls: some View {
+        VStack(spacing: 0) {
+            Text("Choose an option")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+            optionPicker.padding(.bottom, 8)
+            if showFallbackBanner { fallbackBanner }
+        }
+    }
+
+    @ViewBuilder
+    private var editorContent: some View {
+        if option != nil {
+            if let editorModel = currentEditorModel {
+                CanvasEditorView(model: editorModel).id(editorKey)
+            } else {
+                ProgressView("Opening…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            ContentUnavailableView("No options available", systemImage: "photo.stack", description: Text("Create a story to swipe through its slides."))
+        }
+    }
+
     private var fallbackBanner: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("AI planning unavailable — this is a photos-only draft.")
                 .font(.footnote)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if retryingGeneration {
@@ -1509,24 +1558,38 @@ private struct OptionsReviewStage: View {
                 ForEach(Array(model.options.enumerated()), id: \.element.id) { index, candidate in
                     let selected = candidate.id == model.selectedOptionID
                     let title = candidate.title.isEmpty ? "Option \(index + 1)" : candidate.title
+                    let editor = editorModels[candidate.runDirectory.path + "/" + candidate.id]
+                    let cover = editor?.previewURLs.first ?? candidate.slides.first
+                    let slideCount = editor?.document.slideCount ?? candidate.slides.count
                     Button {
                         if reduceMotion { model.selectOption(candidate) }
                         else { withAnimation(.snappy(duration: 0.28)) { model.selectOption(candidate) } }
                     } label: {
-                        VStack(spacing: 4) {
-                            OptionCoverThumbnail(url: candidate.slides.first)
-                                .frame(width: 64, height: 80)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(selected ? AK14Palette.accent : Color.white.opacity(0.15), lineWidth: selected ? 2.5 : 1))
-                            Text(title)
-                                .font(.caption.weight(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.7))
+                        HStack(spacing: 10) {
+                            OptionCoverThumbnail(url: cover)
+                                .frame(width: 24, height: 30)
+                                .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(title)
+                                    .font(.subheadline.weight(selected ? .semibold : .regular))
+                                    .foregroundStyle(AK14Palette.ink)
+                                    .lineLimit(1)
+                                Text("\(slideCount) slides")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(selected ? AK14Palette.surface : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(alignment: .bottom) {
+                            if selected { Capsule().fill(AK14Palette.accent).frame(height: 2).padding(.horizontal, 10) }
                         }
                     }
                     .buttonStyle(.plain)
                     .disabled(exportBusy || retryingGeneration)
-                    .accessibilityLabel("\(title), \(candidate.slides.count) slides")
+                    .accessibilityLabel("\(title), \(slideCount) slides")
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -1567,33 +1630,35 @@ private struct OptionsReviewStage: View {
     }
 
     private var actionFooter: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                Button { Task { await save() } } label: {
-                    if exportBusy { ProgressView().frame(maxWidth: .infinity) }
-                    else { Label("Save", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(currentEditorModel == nil || exportBusy)
-                .accessibilityLabel("Save to Photos")
-                Button { Task { await share() } } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .symbolEffect(.bounce, value: sharePresented)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .disabled(currentEditorModel == nil || exportBusy)
-                .accessibilityLabel("Share slides")
+        HStack(spacing: 12) {
+            Button { Task { await save() } } label: {
+                if exportBusy { ProgressView().tint(AK14Palette.canvas).frame(maxWidth: .infinity) }
+                else { Label("Save", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
             }
-            .controlSize(.large)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 4)
+            .buttonStyle(AK14PrimaryButtonStyle())
+            .disabled(currentEditorModel == nil || exportBusy)
+            .accessibilityLabel("Save to Photos")
+            Button { Task { await share() } } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.body.weight(.medium))
+                    .frame(width: 48, height: 48)
+                    .background(AK14Palette.surface, in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AK14Palette.ink)
+            .disabled(currentEditorModel == nil || exportBusy)
+            .accessibilityLabel("Share slides")
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .background(AK14Palette.canvas)
     }
 }
 
-/// A small cover thumbnail for an option card. Loads the option's already-rendered first slide
-/// (never the editor's live preview), so switching options never triggers a render.
+/// Loads an already-rendered cover, including the editor's latest completed preview.
+/// Switching options never triggers a render just to populate this thumbnail.
 private struct OptionCoverThumbnail: View {
     let url: URL?
     @State private var image: UIImage?
@@ -1603,7 +1668,7 @@ private struct OptionCoverThumbnail: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Rectangle().fill(Color.white.opacity(0.08))
+                Rectangle().fill(AK14Palette.surface)
             }
         }
         .task(id: url) {

@@ -94,8 +94,14 @@ final class EditorModel {
         redoStack.removeAll()
         edit(&document)
         let layer = document.layers.first { $0.id == layerID }
+        // Photos this edit took out of the carousel (deleted, replaced, or on a removed slide) are
+        // logged by id: they are what the taste profile learns as cut.
+        let photosIn = { (doc: CanvasDocument) in Set(doc.layers.filter { $0.kind == .photo }.compactMap(\.assetID)) }
+        let gone = photosIn(old).subtracting(photosIn(document)).sorted()
         recorder.record(event, conceptID: option.id, slideIndex: layer?.slideHint ?? visibleSlide,
-                        assetIDs: layer?.assetID.map { [$0] }, before: [String(describing: old.layers.count)], after: [String(describing: document.layers.count)])
+                        assetIDs: layer?.assetID.map { [$0] } ?? (gone.isEmpty ? nil : gone),
+                        before: [String(describing: old.layers.count)] + gone.map(\.rawValue),
+                        after: [String(describing: document.layers.count)])
         revision += 1
         scheduleSave()
         let affected = affectedSlides(old: old, new: document, layerID: layerID, structural: structural)
@@ -424,7 +430,8 @@ final class EditorModel {
         let urls = try await renderQueue.export(snapshot, photos: photos, sourceFolder: option.sourceFolder,
                                                 runDirectory: option.runDirectory, optionID: option.id, revision: snapshotRevision, sessionID: renderSessionID)
         guard document == snapshot, revision == snapshotRevision else { throw EditorFailure.revisionChanged }
-        recorder.record("design_exported", conceptID: option.id, after: ["\(urls.count) slides", "revision=\(snapshotRevision)"])
+        recorder.record("design_exported", conceptID: option.id,
+                        assetIDs: Array(Set(snapshot.layers.filter { $0.kind == .photo }.compactMap(\.assetID))).sorted(), after: ["\(urls.count) slides", "revision=\(snapshotRevision)"])
         return (snapshot, snapshotRevision, urls)
     }
 

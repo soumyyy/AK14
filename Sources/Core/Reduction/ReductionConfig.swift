@@ -13,6 +13,8 @@ public struct ReductionConfig: Codable, Sendable, Equatable {
     /// Sharpness value treated as "fully sharp" when normalizing to 0...1.
     public var sharpReference = 0.15
     public var weights = Weights()
+    /// What this person has kept and cut before; nil until they have exported something.
+    public var taste: TasteProfile?
     public var explorationFraction = 0.2
     /// Model triage can adjust the technical score by up to ±40%, enough to recover expressive frames
     /// while keeping deterministic image quality and local junk checks in control.

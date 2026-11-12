@@ -326,13 +326,17 @@ public final class RunSession: @unchecked Sendable {
     public func compositionContext() -> CompositionContext {
         let triage = Dictionary(uniqueKeysWithValues: concepts.triage.map { (AssetID(rawValue: $0.key), $0.value) })
         let spine = concepts.spine
-        return CompositionContext(aspect: manifest.aspectRatio, photos: photos, features: features, triage: triage,
+        var context = CompositionContext(aspect: manifest.aspectRatio, photos: photos, features: features, triage: triage,
                                   flagged: Set(triage.filter { !$0.value.safety.isEmpty }.keys),
                                   sequenceIntent: Dictionary(zip(spine?.orderedAssetIDs ?? [], spine?.sequenceIntent ?? []),
                                                              uniquingKeysWith: { a, _ in a }),
                                   stylePack: stylePack, maxSlides: concepts.requestedSlides, exactSet: manifest.exactSet, keepOrder: manifest.keepOrder, storyHint: manifest.storyHint,
                                   vocabulary: (try? StylePackLoader.loadDesignedSets())?.vocabulary(for: manifest.aspectRatio) ?? [],
                                   pages: (try? StylePackLoader.loadDesignedPages())?.vocabulary(for: manifest.aspectRatio) ?? [])
+        if let records = try? store.read([VisualDistances.Record].self, from: VisualDistances.file) {
+            context.visualDistances = VisualDistances.map(records)
+        }
+        return context
     }
 
     private func verify(_ id: AssetID, in folder: URL) throws {

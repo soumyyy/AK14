@@ -198,6 +198,8 @@ struct RunPipeline: Sendable {
                 try store.write(JSONValue.object([("request", e.request), ("response", e.response ?? .null)]), to: "llm/\(e.name).json")
             }
             let triageCandidates = reduction.triageCandidates(photos: photos, features: features)
+            // The same photos `direct` measured, so later recompositions see identical distances.
+            let distanceIDs = (options.exact ? reduction.shortlist : triageCandidates).map(\.assetID)
             reduction = Self.applyDirector(output, to: reduction, triageCandidates: triageCandidates, config: config)
             if let spine = output.spine { try store.write(spine, to: "plans/selection-spine.json") }
             for p in output.plans { try store.write(p, to: "plans/\(p.id).json") }
@@ -227,6 +229,8 @@ struct RunPipeline: Sendable {
                 presentationOrder: output.presentationOrder)
             concepts?.requestedSlides = options.slides
             try store.write(concepts, to: "plans/director.json")
+            try store.write(VisualDistances.records(index.distances(among: distanceIDs)),
+                            to: VisualDistances.file)
         }
 
         // 7. Manifest + report
@@ -356,10 +360,11 @@ struct RunPipeline: Sendable {
             log("warning: " + warning)
             pages = []
         }
-        let composition = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:], flagged: [],
+        var composition = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:], flagged: [],
                                              sequenceIntent: [:], stylePack: stylePack, maxSlides: options.slides,
                                              exactSet: options.exact, keepOrder: options.keepOrder, storyHint: options.story,
                                              vocabulary: vocabulary, pages: pages)
+        composition.visualDistances = index.distances(among: triageCandidates.map(\.assetID))
         let director = ArtDirector(client: client!, stylePack: stylePack, log: log)
         var input = DirectorInput(storyLabel: "a personal event", dateSpan: span,
                                                    requestedSlides: options.slides, shortlist: cards, selectPool: selectPool,

@@ -107,7 +107,7 @@ public struct DesignedSet: Codable, Sendable, Equatable {
         guard id.range(of: "^[a-z0-9][a-z0-9-]{0,127}$", options: .regularExpression) != nil else { return "invalid id" }
         guard !sourceRef.isEmpty, slideCount > 0, !slots.isEmpty else { return "invalid metadata" }
         guard background.range(of: "^#?[A-Fa-f0-9]{6}$", options: .regularExpression) != nil else { return "invalid background colour" }
-        if let role = pageRole, !["cover", "statement", "grid", "strip", "quiet"].contains(role) { return "invalid page role" }
+        if let role = pageRole, !["cover", "opener", "statement", "grid", "strip", "quiet"].contains(role) { return "invalid page role" }
         if let index = pageIndex, index < 0 { return "invalid page index" }
         for slot in slots {
             let parts = slot.components?.map { ($0.frame, $0.aspect, $0.rotation) } ?? [(slot.frame, slot.aspect, slot.rotation)]

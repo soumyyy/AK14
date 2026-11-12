@@ -1,0 +1,212 @@
+[
+  {
+    "runID": "20260926-094318-6d87c2",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [
+      "tiny-faces",
+      "weak-cover"
+    ],
+    "note": "mutiple people in a frames, not able to tell a consistent story",
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T07:53:20Z",
+    "criticCost": 6.542364256052968
+  },
+  {
+    "runID": "20260926-094318-6d87c2",
+    "option": "c2",
+    "stage": "before",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T07:54:16Z",
+    "criticCost": 7.501084256052969
+  },
+  {
+    "runID": "20260926-094318-6d87c2",
+    "option": "c1",
+    "stage": "before",
+    "rating": "no",
+    "tags": [
+      "bad-crop",
+      "order"
+    ],
+    "note": "so many white areas",
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T07:54:23Z",
+    "criticCost": 12.463947620305014
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c3",
+    "stage": "before",
+    "rating": "yes",
+    "tags": [],
+    "note": "strong coherance",
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T07:54:50Z",
+    "criticCost": 8.26229255374068
+  },
+  {
+    "runID": "20260926-091727-6a3c0b",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:00Z",
+    "criticCost": 3.4844382542371743
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c1",
+    "stage": "before",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:12Z",
+    "criticCost": 7.309051280550502
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c2",
+    "stage": "before",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:20Z",
+    "criticCost": 6.567906133271397
+  },
+  {
+    "runID": "20260926-091727-6a3c0b",
+    "option": "c2",
+    "stage": "before",
+    "rating": "no",
+    "tags": [
+      "off-story"
+    ],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:25Z",
+    "criticCost": 6.509844840168951
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c3",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:34Z",
+    "criticCost": 2.6769158790673737
+  },
+  {
+    "runID": "20260926-091727-6a3c0b",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:39Z",
+    "criticCost": 1.8529029842615121
+  },
+  {
+    "runID": "20260926-091442-547052",
+    "option": "c2",
+    "stage": "before",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:45Z",
+    "criticCost": 5.943692192673681
+  },
+  {
+    "runID": "20260926-091442-547052",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": "multiphot have no coherance",
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:31:52Z",
+    "criticCost": 3.6553152852779554
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c1",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:05Z",
+    "criticCost": 1.1761697441339491
+  },
+  {
+    "runID": "20260926-091727-6a3c0b",
+    "option": "c1",
+    "stage": "before",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:14Z",
+    "criticCost": 7.651416234672068
+  },
+  {
+    "runID": "20260926-091442-547052",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:19Z",
+    "criticCost": 1.3089029842615125
+  },
+  {
+    "runID": "20260926-091442-547052",
+    "option": "c1",
+    "stage": "before",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:26Z",
+    "criticCost": 9.355927225112914
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:30Z",
+    "criticCost": 1.7201697441339487
+  },
+  {
+    "runID": "20260926-094318-6d87c2",
+    "option": "c1",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [
+      "tiny-faces",
+      "off-story",
+      "mixed-event"
+    ],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-05T09:32:33Z",
+    "criticCost": 5.212619526028631
+  }
+]

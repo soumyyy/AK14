@@ -1,0 +1,544 @@
+{
+ "version": 2,
+ "frameInference": "AK14 authored pages. Slot aspect equals physical page-space geometry; no imported artwork. The house family is shared by every option.",
+ "sets": [
+  {
+   "id": "ak14-landscape-3",
+   "sourceRef": "ak14:authored-landscape-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "3",
+   "sourceTemplate": "ak14-landscape-3",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0.0,
+      "y": 0.16,
+      "width": 1.0,
+      "height": 0.6000000000000001
+     },
+     "aspect": 1.3333333333333333,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.055,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    },
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.85,
+      "width": 0.88,
+      "height": 0.035
+     },
+     "fontID": "font-inter",
+     "size": 18,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 1,
+     "rotation": 0,
+     "role": "caption"
+    }
+   ]
+  },
+  {
+   "id": "ak14-landscape-7",
+   "sourceRef": "ak14:authored-landscape-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "7",
+   "sourceTemplate": "ak14-landscape-7",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0.020000000000000018,
+      "y": 0.18,
+      "width": 0.96,
+      "height": 0.5760000000000001
+     },
+     "aspect": 1.3333333333333333,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.055,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#1A1A1A",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    },
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.85,
+      "width": 0.88,
+      "height": 0.035
+     },
+     "fontID": "font-inter",
+     "size": 18,
+     "colour": "#1A1A1A",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 1,
+     "rotation": 0,
+     "role": "caption"
+    }
+   ]
+  },
+  {
+   "id": "ak14-house-bridge-45",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "4:5",
+   "slideCount": 2,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-bridge-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     },
+     "aspect": 1.6,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-house-card-45",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-card-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0.05,
+      "y": 0.17,
+      "width": 0.9,
+      "height": 0.6261
+     },
+     "aspect": 1.15,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.05,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  },
+  {
+   "id": "ak14-house-wide-45",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-wide-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.19,
+      "width": 1,
+      "height": 0.6
+     },
+     "aspect": 1.3333,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.05,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  },
+  {
+   "id": "ak14-house-bridge-34",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "3:4",
+   "slideCount": 2,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-bridge-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     },
+     "aspect": 1.5,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-house-card-34",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "3:4",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-card-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0.05,
+      "y": 0.17,
+      "width": 0.9,
+      "height": 0.587
+     },
+     "aspect": 1.15,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.05,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  },
+  {
+   "id": "ak14-house-wide-34",
+   "sourceRef": "ak14:house-v1",
+   "aspect": "3:4",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "sourceTemplate": "ak14-house-wide-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.19,
+      "width": 1,
+      "height": 0.5625
+     },
+     "aspect": 1.3333,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.05,
+      "width": 0.88,
+      "height": 0.09
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  },
+  {
+   "sourceRef": "ak14:house-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "decorCoverage": 0,
+   "version": 2,
+   "id": "ak14-house-square-45",
+   "sourceTemplate": "ak14-house-square-45",
+   "coverCapable": false,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.1,
+      "width": 1,
+      "height": 0.8
+     },
+     "aspect": 1.0,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "sourceRef": "ak14:house-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "pageIndex": 0,
+   "pageRole": "opener",
+   "decorCoverage": 0,
+   "version": 2,
+   "id": "ak14-house-opener-45",
+   "sourceTemplate": "ak14-house-opener-45",
+   "coverCapable": true,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.2,
+      "width": 1,
+      "height": 0.8
+     },
+     "aspect": 1.0,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.035,
+      "width": 0.88,
+      "height": 0.13999999999999996
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  },
+  {
+   "sourceRef": "ak14:house-v1",
+   "aspect": "3:4",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "decorCoverage": 0,
+   "version": 2,
+   "id": "ak14-house-square-34",
+   "sourceTemplate": "ak14-house-square-34",
+   "coverCapable": false,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.125,
+      "width": 1,
+      "height": 0.75
+     },
+     "aspect": 1.0,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "sourceRef": "ak14:house-v1",
+   "aspect": "3:4",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "house",
+   "pageIndex": 0,
+   "pageRole": "opener",
+   "decorCoverage": 0,
+   "version": 2,
+   "id": "ak14-house-opener-34",
+   "sourceTemplate": "ak14-house-opener-34",
+   "coverCapable": true,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0.25,
+      "width": 1,
+      "height": 0.75
+     },
+     "aspect": 1.0,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": [
+    {
+     "frame": {
+      "x": 0.06,
+      "y": 0.035,
+      "width": 0.88,
+      "height": 0.19
+     },
+     "fontID": "font-inter",
+     "size": 48,
+     "colour": "#171717",
+     "alignment": "left",
+     "lineSpacing": 0,
+     "letterSpacing": 0,
+     "numberOfLines": 2,
+     "rotation": 0,
+     "role": "title"
+    }
+   ]
+  }
+ ]
+}

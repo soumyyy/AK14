@@ -19,8 +19,14 @@ struct CanvasEditorView: View {
     @State private var adjustCommitTask: Task<Void, Never>?
     @State private var showReplaceSheet = false
     @State private var showAdjustSheet = false
-    @State private var showTextSheet = false
-    @State private var textSheetLayerID: String?
+    // Carry the layer identity with the presentation. Separate Boolean/ID state can
+    // present stale sheet content after an option's view is recreated.
+    @State private var textSheet: TextSheet?
+
+    private struct TextSheet: Identifiable {
+        let layerID: String?
+        var id: String { layerID ?? "new-text" }
+    }
 
     init(option: StoryOption, records: [PhotoRecord]) throws {
         _model = State(initialValue: try EditorModel(option: option, records: records))
@@ -45,7 +51,7 @@ struct CanvasEditorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
             GeometryReader { geo in
                 let aspect = CGFloat(model.document.aspect.exportWidth) / CGFloat(max(1, model.document.aspect.exportHeight))
                 let fitsWidth = geo.size.width / max(1, geo.size.height) > aspect
@@ -71,7 +77,7 @@ struct CanvasEditorView: View {
                     if model.document.slideCount > 1 {
                         HStack(spacing: 5) {
                             ForEach(0..<model.document.slideCount, id: \.self) { index in
-                                Capsule().fill(index == slide ? AK14Palette.field : Color.white.opacity(0.4))
+                                Capsule().fill(index == slide ? AK14Palette.accent : Color.white.opacity(0.4))
                                     .frame(width: index == slide ? 18 : 6, height: 6)
                             }
                         }
@@ -85,16 +91,23 @@ struct CanvasEditorView: View {
                 .frame(width: pageWidth, height: pageHeight)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-
-            if model.isRendering {
-                ProgressView().controlSize(.small).accessibilityLabel("Updating preview")
-            }
+            .accessibilityIdentifier("editorCanvas")
 
             contextualToolbar
-                .padding(.horizontal, 12)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .background(AK14Palette.canvas)
         }
-        .background(Color.black)
+        .background(AK14Palette.canvas)
+        .overlay(alignment: .topTrailing) {
+            if model.isRendering {
+                ProgressView().controlSize(.small)
+                    .padding(10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(12)
+                    .accessibilityLabel("Updating preview")
+            }
+        }
         .onChange(of: model.selectedLayerID) { _, id in
             if adjustDraft?.layerID != id {
                 adjustDraft = nil
@@ -108,8 +121,8 @@ struct CanvasEditorView: View {
         .sensoryFeedback(.selection, trigger: model.visibleSlide)
         .toolbar { editorToolbar }
         .sheet(isPresented: $showReplaceSheet) { replaceSheet }
-        .sheet(isPresented: $showAdjustSheet) { adjustSheet }
-        .sheet(isPresented: $showTextSheet) { textEntrySheet }
+        .sheet(isPresented: $showAdjustSheet, onDismiss: finishAdjustments) { adjustSheet }
+        .sheet(item: $textSheet) { presentation in textEntrySheet(layerID: presentation.layerID) }
         .alert("Design", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
             Button("OK", role: .cancel) { model.alert = nil }
         } message: { Text(model.alert ?? "") }
@@ -339,9 +352,8 @@ struct CanvasEditorView: View {
                 } label: { Label("Remove slide", systemImage: "xmark.square") }
                 .disabled(!model.canEditSlidesSafely || model.document.slideCount <= 1)
                 Button {
-                    textSheetLayerID = nil
                     newText = ""
-                    showTextSheet = true
+                    textSheet = TextSheet(layerID: nil)
                 } label: { Label("Add slide text", systemImage: "textformat") }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -376,19 +388,8 @@ struct CanvasEditorView: View {
                     toolButton("Delete", systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 } else {
                     toolButton("Edit", systemImage: "pencil") {
-                        textSheetLayerID = layer.id
                         textDrafts[layer.id] = layer.string ?? ""
-                        showTextSheet = true
-                    }
-                    toolButton("Font", systemImage: "textformat") {
-                        textSheetLayerID = layer.id
-                        textDrafts[layer.id] = layer.string ?? ""
-                        showTextSheet = true
-                    }
-                    toolButton("Colour", systemImage: "paintpalette") {
-                        textSheetLayerID = layer.id
-                        textDrafts[layer.id] = layer.string ?? ""
-                        showTextSheet = true
+                        textSheet = TextSheet(layerID: layer.id)
                     }
                     toolButton("Delete", systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 }
@@ -398,12 +399,11 @@ struct CanvasEditorView: View {
         } else {
             EditorToolRow {
                 toolButton("Text", systemImage: "textformat") {
-                    textSheetLayerID = nil
                     newText = ""
-                    showTextSheet = true
+                    textSheet = TextSheet(layerID: nil)
                 }
-                toolButton("Adjust all", systemImage: "slider.horizontal.3") {
-                    if let photo = model.document.layers.first(where: { $0.kind == .photo }) {
+                toolButton("Adjust photos", systemImage: "slider.horizontal.3") {
+                    if let photo = model.document.layers(onSlide: model.visibleSlide).first(where: { $0.kind == .photo }) {
                         toggleAdjust(for: photo)
                         model.selectedLayerID = photo.id
                         showAdjustSheet = true
@@ -417,9 +417,14 @@ struct CanvasEditorView: View {
 
     private func toolButton(_ title: String, systemImage: String, id: String? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
         Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.caption)
-                .frame(maxWidth: .infinity, minHeight: 44)
+            VStack(spacing: 4) {
+                Image(systemName: systemImage).font(.system(size: 19, weight: .regular))
+                Text(title).font(.caption.weight(.medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(role == .destructive ? Color.red : AK14Palette.ink)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title == "Text" ? "Add text" : title)
@@ -432,7 +437,7 @@ struct CanvasEditorView: View {
             NavigationStack {
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
-                        ForEach(photoRecords, id: \.assetID) { photo in
+                        ForEach(photoRecords(near: layer.assetID), id: \.assetID) { photo in
                             let selected = photo.assetID == layer.assetID
                             Button {
                                 model.replacePhoto(layerID: layer.id, with: photo)
@@ -475,11 +480,15 @@ struct CanvasEditorView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showAdjustSheet = false }
+                        Button("Done") {
+                            finishAdjustments()
+                            showAdjustSheet = false
+                        }
+                            .foregroundStyle(.primary)
                     }
                 }
             }
-            .presentationDetents([.height(240)])
+            .presentationDetents([.height(340), .large])
             .presentationDragIndicator(.visible)
             .preferredColorScheme(.dark)
             .accessibilityIdentifier("adjustPhotoButton")
@@ -487,10 +496,10 @@ struct CanvasEditorView: View {
     }
 
     @ViewBuilder
-    private var textEntrySheet: some View {
+    private func textEntrySheet(layerID: String?) -> some View {
         NavigationStack {
             VStack(spacing: 12) {
-                if let layerID = textSheetLayerID, let layer = model.document.layers.first(where: { $0.id == layerID }) {
+                if let layerID, let layer = model.document.layers.first(where: { $0.id == layerID }) {
                     TextField("Edit text", text: Binding(
                         get: { textDrafts[layerID] ?? layer.string ?? "" },
                         set: { textDrafts[layerID] = $0 }
@@ -507,15 +516,15 @@ struct CanvasEditorView: View {
                 Spacer()
             }
             .padding()
-            .navigationTitle(textSheetLayerID == nil ? "Add text" : "Edit text")
+            .navigationTitle(layerID == nil ? "Add text" : "Edit text")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showTextSheet = false }
+                    Button("Cancel") { textSheet = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(textSheetLayerID == nil ? "Add text" : "Apply") {
-                        if let layerID = textSheetLayerID {
+                    Button(layerID == nil ? "Add text" : "Apply") {
+                        if let layerID {
                             let currentText = model.document.layers.first(where: { $0.id == layerID })?.string ?? ""
                             model.replaceText(layerID: layerID, with: textDrafts[layerID] ?? currentText)
                             textDrafts[layerID] = nil
@@ -525,9 +534,9 @@ struct CanvasEditorView: View {
                             model.addText(value)
                             newText = ""
                         }
-                        showTextSheet = false
+                        textSheet = nil
                     }
-                    .accessibilityLabel(textSheetLayerID == nil ? "Add text" : "Apply text")
+                    .accessibilityLabel(layerID == nil ? "Add text" : "Apply text")
                     .accessibilityIdentifier("confirmSlideText")
                 }
             }
@@ -575,6 +584,14 @@ struct CanvasEditorView: View {
         adjustCommitTask?.cancel()
         adjustCommitTask = nil
         if !editing { commitAdjustmentsIfIdle() }
+    }
+
+    private func finishAdjustments() {
+        adjustCommitTask?.cancel()
+        adjustCommitTask = nil
+        adjustDragging = false
+        commitAdjustmentsIfIdle()
+        adjustDraft = nil
     }
 
     private func scheduleAdjustCommit() {
@@ -631,7 +648,7 @@ struct CanvasEditorView: View {
     private func photoStrip(for layer: DocumentLayer) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(photoRecords, id: \.assetID) { photo in
+                ForEach(photoRecords(near: layer.assetID), id: \.assetID) { photo in
                     let selected = photo.assetID == layer.assetID
                     Button {
                         model.replacePhoto(layerID: layer.id, with: photo)
@@ -653,8 +670,18 @@ struct CanvasEditorView: View {
         .frame(height: 60)
     }
 
-    private var photoRecords: [PhotoRecord] {
-        model.photos.values.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
+    /// Replacements for a photo, closest in time first: the other frames of the same moment are
+    /// what a person reaches for, not the start of the camera roll.
+    private func photoRecords(near current: AssetID?) -> [PhotoRecord] {
+        let byName = model.photos.values.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
+        guard let moment = current.flatMap({ model.photos[$0]?.metadata.capturedAt }) else { return byName }
+        func gap(_ photo: PhotoRecord) -> TimeInterval {
+            photo.metadata.capturedAt.map { abs($0.timeIntervalSince(moment)) } ?? .greatestFiniteMagnitude
+        }
+        return byName.enumerated().sorted {
+            let a = gap($0.element), b = gap($1.element)
+            return a == b ? $0.offset < $1.offset : a < b
+        }.map(\.element)
     }
 
     private func crossesSeam(_ frame: UnitRect) -> Bool {
@@ -711,23 +738,23 @@ private struct PhotoAdjustPanel: View {
     var onApplyAll: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 8) {
             LookSlider(title: "Brightness", value: $exposure, range: -1...1, span: 1, onEditingChanged: onEditingChanged)
             LookSlider(title: "Contrast", value: $contrast, range: -0.5...0.5, span: 0.5, onEditingChanged: onEditingChanged)
             LookSlider(title: "Warmth", value: $warmth, range: -0.5...0.5, span: 0.5, onEditingChanged: onEditingChanged)
             LookSlider(title: "Saturation", value: $saturation, range: -0.6...0.6, span: 0.6, onEditingChanged: onEditingChanged)
             HStack(spacing: 8) {
                 Button("Reset", action: onReset)
-                Button("Apply look to all photos", action: onApplyAll)
+                Button("Apply to all photos", action: onApplyAll)
                     .lineLimit(1)
             }
-            .font(.caption)
+            .font(.subheadline)
             .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.top, 4)
+            .foregroundStyle(.primary)
+            .controlSize(.regular)
+            .padding(.top, 8)
         }
-        .padding(10)
-        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(4)
         .accessibilityElement(children: .contain)
     }
 }
@@ -742,7 +769,7 @@ private struct LookSlider: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.caption)
+                .font(.subheadline)
                 .frame(width: 78, alignment: .leading)
                 .accessibilityHidden(true)
             Slider(value: $value, in: range, onEditingChanged: onEditingChanged)
@@ -750,11 +777,12 @@ private struct LookSlider: View {
                 .accessibilityLabel(title)
                 .accessibilityValue(spoken)
             Text(signed)
-                .font(.caption2.monospacedDigit())
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 46, alignment: .trailing)
                 .accessibilityHidden(true)
         }
+        .frame(minHeight: 44)
     }
 
     private var spoken: String {
@@ -871,7 +899,7 @@ private struct PhotoThumbnail: View {
             .clipped()
             if selected {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.white, AK14Palette.accent)
+                    .foregroundStyle(AK14Palette.canvas, AK14Palette.accent)
                     .padding(3)
             }
         }
@@ -934,7 +962,7 @@ private final class PagerStrip: UIScrollView, UIScrollViewDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame); isPagingEnabled = true; bounces = true; alwaysBounceHorizontal = true
         showsHorizontalScrollIndicator = false; showsVerticalScrollIndicator = false
-        contentInsetAdjustmentBehavior = .never; backgroundColor = .black; clipsToBounds = true
+        contentInsetAdjustmentBehavior = .never; backgroundColor = .clear; clipsToBounds = true
         delegate = self; delaysContentTouches = false
     }
     required init?(coder: NSCoder) { nil }
@@ -945,7 +973,7 @@ private final class PagerStrip: UIScrollView, UIScrollViewDelegate {
                     let view = UIImageView()
                     view.contentMode = .scaleAspectFill
                     view.clipsToBounds = true
-                    view.backgroundColor = .black
+                    view.backgroundColor = .clear
                     view.isAccessibilityElement = true
                     addSubview(view)
                     tiles.append(view)

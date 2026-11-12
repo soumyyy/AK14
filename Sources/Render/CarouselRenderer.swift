@@ -83,6 +83,9 @@ public struct CarouselRenderer: Sendable {
         }
         if slide.background == "paper" { StyleLayer.paper(ctx, size: canvas.size, rng: &rng) }
         if slide.background == "white" { ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); ctx.fill(canvas) }
+        if slide.background.hasPrefix("tone:"), let tone = GroundTone.color(slide.background, photos: photos, sourceFolder: sourceFolder) {
+            ctx.setFillColor(tone); ctx.fill(canvas)
+        }
         if slide.background.hasPrefix("wash:"),
            let rawID = slide.background.split(separator: ":").dropFirst().first.map(String.init),
            let record = photos[AssetID(rawValue: rawID)] {

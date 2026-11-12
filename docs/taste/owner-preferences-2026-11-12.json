@@ -1,0 +1,62 @@
+[
+  {
+    "runID": "20260926-091727-6a3c0b",
+    "option": "c2",
+    "a": "before",
+    "b": "after",
+    "winner": "a",
+    "cutsA": [],
+    "cutsB": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-12T08:32:34Z"
+  },
+  {
+    "runID": "20260926-094318-6d87c2",
+    "option": "c1",
+    "a": "before",
+    "b": "after",
+    "winner": "b",
+    "cutsA": [],
+    "cutsB": [],
+    "note": "Selecting the second one but the selection of photos could be nicer.",
+    "rater": "soumya",
+    "decidedAt": "2026-11-12T08:32:46Z"
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c3",
+    "a": "before",
+    "b": "after",
+    "winner": "b",
+    "cutsA": [],
+    "cutsB": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-12T08:33:04Z"
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c2",
+    "a": "before",
+    "b": "after",
+    "winner": "b",
+    "cutsA": [],
+    "cutsB": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-12T08:33:26Z"
+  },
+  {
+    "runID": "20261101-191537-0f4392",
+    "option": "c1",
+    "a": "before",
+    "b": "after",
+    "winner": "b",
+    "cutsA": [],
+    "cutsB": [],
+    "note": null,
+    "rater": "soumya",
+    "decidedAt": "2026-11-12T08:33:36Z"
+  }
+]

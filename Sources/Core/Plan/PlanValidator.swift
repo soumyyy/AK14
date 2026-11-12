@@ -31,8 +31,11 @@ public enum PlanValidator {
         if !(minSlides...20).contains(spine.count) {
             issues.append(.init(path: "spine.orderedAssetIDs", message: "has \(spine.count) photos; need \(minSlides)...20"))
         }
-        if !exactSet, let n = requestedSlides, spine.count > n {
-            issues.append(.init(path: "spine.orderedAssetIDs", message: "has \(spine.count) photos; the user asked for at most \(n)"))
+        // A modern moment-based plan groups photos into authored pages, so a requested slide
+        // count cannot cap its photo spine. Keep the legacy single-photo direction guard below.
+        if !exactSet, let n = requestedSlides, spine.count > n,
+           r.directions.allSatisfy({ $0.moments.isEmpty }) {
+            issues.append(.init(path: "spine.orderedAssetIDs", message: "legacy selection exceeds the requested \(n) single-photo slides"))
         }
         if let cover = spine.first, flagged.contains(cover), spine.contains(where: { !flagged.contains($0) }) {
             issues.append(.init(path: "spine.cover", message: "cover \(cover) has a social-safety flag; put an unflagged photo first"))

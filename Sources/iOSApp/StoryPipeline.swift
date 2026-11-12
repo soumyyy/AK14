@@ -86,7 +86,11 @@ struct StoryPipeline: Sendable {
         stageStart = clock.now
         let features = Dictionary(uniqueKeysWithValues: featuresList.map { ($0.assetID, $0) })
         let index = FeaturePrintIndex(cacheRoot: cacheRoot, features: features)
-        var reduction = ReductionResult.reduce(photos: photos, features: features, distance: index.distance)
+        // What this person kept and cut in earlier carousels leans the shortlist toward their taste.
+        var reductionConfig = ReductionConfig()
+        let taste = TasteProfile.load(Self.tasteProfileURL(support))
+        if !taste.isEmpty { reductionConfig.taste = taste }
+        var reduction = ReductionResult.reduce(photos: photos, features: features, distance: index.distance, config: reductionConfig)
         if exactSet {
             let ranked = Dictionary(uniqueKeysWithValues: reduction.ranked.map { ($0.assetID, $0) })
             reduction.shortlist = photos.compactMap { ranked[$0.assetID] }
@@ -112,6 +116,7 @@ struct StoryPipeline: Sendable {
         var warnings: [String] = []
         var plans: [CarouselPlan]
         var presentationOrder: [String]
+        var visualDistances: [AssetPair: Double] = [:]
         let generationMode: StoryOption.GenerationMode
         var providerCalls: [ProviderCallRecord] = occasionResult.map { [$0.call] } ?? []
 
@@ -176,10 +181,12 @@ struct StoryPipeline: Sendable {
                 let days = Int(last.timeIntervalSince(first) / 86_400) + 1
                 dateSpan = days == 1 ? "a single day" : "\(days) days"
             } else { dateSpan = "duration unknown" }
-            let context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
+            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
                                              flagged: [], sequenceIntent: [:], stylePack: stylePack, maxSlides: nil,
                                              exactSet: exactSet, keepOrder: keepOrder, storyHint: modelAssist ? storyHint : nil,
                                              vocabulary: vocabulary, pages: pages)
+            context.visualDistances = index.distances(among: candidateIDs)
+            visualDistances = context.visualDistances
             progress("Building options…")
             var directorInput = DirectorInput(storyLabel: "a personal event", dateSpan: dateSpan, requestedSlides: nil,
                               shortlist: cards, selectPool: poolSelector, composition: context, runID: runID,
@@ -215,10 +222,12 @@ struct StoryPipeline: Sendable {
                                            index == 0 ? .opener : index == ordered.count - 1 ? .closer : .build
                                        },
                                        rationale: [])
-            let context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
+            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
                                              flagged: [], sequenceIntent: Dictionary(uniqueKeysWithValues: zip(ordered, spine.sequenceIntent)),
                                              stylePack: stylePack, maxSlides: nil, exactSet: exactSet, keepOrder: keepOrder,
                                              vocabulary: vocabulary, pages: pages)
+            context.visualDistances = index.distances(among: ordered)
+            visualDistances = context.visualDistances
             let set = ComposerEngine.composeSet(directions: [], spine: spine, context: context, runID: runID)
             plans = set.plans
             timings.append(StageTiming(stage: "director", seconds: 0))
@@ -231,6 +240,7 @@ struct StoryPipeline: Sendable {
         try store.write(ingest.photos.map { $0.redactingLocation() }, to: "input-index.json")
         try store.write(featuresList, to: "cache/features.json")
         try store.write(reduction, to: "cache/reduction.json")
+        try store.write(VisualDistances.records(visualDistances), to: VisualDistances.file)
         try store.write(stylePack, to: "style-pack.json")
         try store.write(stylePackPin, to: "style-pack-pin.json")
         try store.write(aspect, to: "aspect.json")
@@ -247,6 +257,7 @@ struct StoryPipeline: Sendable {
 
         stageStart = clock.now
         var byID: [String: [URL]] = [:]
+        var coverWords: [String: String] = [:]
         for (optionIndex, plan) in plans.enumerated() {
             try Task.checkCancellation()
             progress("Rendering option \(optionIndex + 1) of \(plans.count) · \(plan.slides.count) slides")
@@ -260,6 +271,11 @@ struct StoryPipeline: Sendable {
                                                        outputDirectory: directory)
             guard result.failures.isEmpty, !result.names.isEmpty else { throw PipelineFailure.renderFailed(result.failures.joined(separator: "; ")) }
             byID[plan.id] = result.names.map { directory.appending(path: $0) }
+            // An option is named by the words on its own cover, when it has any.
+            if let words = resolved.slides.first?.elements.first(where: { $0.kind == .text && $0.textRole == "title" })?.text,
+               !words.isEmpty {
+                coverWords[plan.id] = words.prefix(1).uppercased() + words.dropFirst().lowercased()
+            }
             try store.write(resolved.slides, to: "layouts/\(plan.id)/slides.json")
             var document = CanvasDocument(from: resolved, photos: photoByID)
             document.recipeID = plan.recipeID
@@ -271,7 +287,7 @@ struct StoryPipeline: Sendable {
         let attemptedModelAssist = modelAssist && responsesClient != nil
         let options = presentationOrder.compactMap { id -> StoryOption? in
             guard let slides = byID[id], !slides.isEmpty else { return nil }
-            return StoryOption(id: id, title: "Option \((presentationOrder.firstIndex(of: id) ?? 0) + 1)",
+            return StoryOption(id: id, title: coverWords[id] ?? "Option \((presentationOrder.firstIndex(of: id) ?? 0) + 1)",
                                slides: slides, stylePackPin: stylePackPin,
                                generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
                                modelAssistRequested: attemptedModelAssist)
@@ -336,6 +352,16 @@ struct StoryPipeline: Sendable {
             progress("\(progressName) · \(offset + 1) of \(candidateIDs.count)")
         }
         return result
+    }
+
+    static func tasteProfileURL(_ support: URL) -> URL { support.appending(path: "taste-profile.json") }
+
+    /// Counts an exported run into the taste profile. Best effort: a missing log changes nothing.
+    static func learnTaste(from runDirectory: URL) {
+        guard let support = try? applicationSupport() else { return }
+        let url = tasteProfileURL(support)
+        var profile = TasteProfile.load(url)
+        if profile.learn(runDirectory: runDirectory) { try? profile.save(url) }
     }
 
     static func applicationSupport() throws -> URL {

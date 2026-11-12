@@ -249,3 +249,164 @@ Spec: docs/superpowers/specs/2026-09-29-template-first-engine-design.md. Plan: d
 ### Review
 Implementers: Codex Luna High (Tasks 1-5), GPT-6.1 Sol (6-9 and most of the final fixes), Opus (finished the last fix wave and the cover fix after Codex ran out of quota). Reviews: Codex Luna, then Opus. 193 package tests, 13 Worker tests, 5 iOS UI tests pass.
 
+
+## Taste loop and judge (2026-11-05)
+Goal: taste is checked against the finished slides, not only page structure. Generate several
+finished candidates per option, score each with a critic that looks at the result, pick the best,
+and judge the output (Claude looks at the renders; the model judge is optional and gated).
+
+Diagnosis (live run 20261101-191537-0f4392): options share 6-7 of the same photos; the same
+planting moment appears on two adjacent slides in every option; ~40% of slides are a landscape card
+at 55-66% coverage; the vocabulary collapses to one photo per page; covers are small corner titles.
+
+- [x] 1. `TasteCritic` (Core/Taste): dead space, rendered face size, adjacent look-alikes
+      (feature-print distance when available), scale rhythm, cover strength. Report per slide.
+- [x] 2. Visual similarity in `CompositionContext` (precomputed feature-print distances for the
+      pool; CLI/Session fill it, iOS stays optional).
+- [x] 3. `PageSearch` returns the top-K distinct finished results; `composeSet` reranks by search
+      score + critic score + photo overlap with options already kept.
+- [x] 4. `ak14 taste <runDir>... --source <folder> --out <dir>`: recompose copies (never touch
+      runs/), render, write one sheet per option, critic report (md + json).
+- [x] 5. Judge loop: Claude judges before/after sheets on the 4 stored runs, records verdicts
+      (would post yes/almost/no + defect tags) in the eval ratings format, tunes weights.
+- [ ] 6. Model judge: point the existing ArtDirector judge at template-first top-K candidates
+      (it currently skips them). Off by default; enable only if it agrees with the verdicts.
+- [x] 7. E2E tests: look-alikes never adjacent when an alternative exists; critic flags a dead-space
+      card; rerank stays deterministic. Full `swift test` + iOS device build.
+
+### Review (2026-11-05)
+- Built: `TasteCritic` (dead space, face size, look-alike neighbours, monotony, weak cover);
+  feature-print distances stored per run in `cache/visual-distances.json` so reroll/recompose
+  replay what the first composition saw; top-8 rerank in `composeSet` (score - critic - 3.0 x
+  overlap); look-alikes count once toward a moment and pay a penalty inside the search; covers
+  compete (planner rank costs 0.75/step, gated unplanned openers pay 1.5); `ak14 taste
+  review|verdict|summary`.
+- Results on copies of 4 stored runs (originals untouched): mean critic cost of designed options
+  7.95 -> 3.07. Claude verdicts on 9 designed options: before 9 no; after 1 yes, 7 almost, 1 no.
+  Critic agrees with verdicts on 87/87 decisive pairs -- biased, since the same agent wrote the
+  critic and judged; owner verdicts are the real check.
+- Remaining defects are mostly upstream of composition: mixed-event selection in legacy runs,
+  a planner-chosen off-story cover (6d87c2 c2), weak covers when another option took the strongest
+  portrait, an occasional lone landscape card, small default cover type.
+- Verification: full `swift test --jobs 2` 206/206 passed; iOS device build succeeded.
+  `sixtyPhotoPoolStaysInsideTheSimulatorGuard` (0.8 s wall clock) runs 0.36 s alone, 0.69 s in
+  the suite, and failed at 1.2-1.4 s when the machine was heavily loaded (load avg 8-9).
+- Not done: item 6 (model judge on top-K) needs paid calls and should be enabled only once it
+  agrees with owner verdicts.
+- Owner blind verdicts (18 sheets, 2026-11-05): before yes 3 / almost 3 / no 3, after yes 3 /
+  almost 3 / no 3. Critic agreement 60/108 (56%). Older runs 547052 and 6a3c0b improved (4 options
+  up a grade); live run 0f4392 regressed (c1 and c2 yes -> no); 6d87c2 one up, one down. Owner
+  notes: multi-photo pages lack coherence, too many people per frame, white areas (6d87c2 only).
+  The critic as tuned does not predict the owner's taste; recalibrate before shipping.
+
+### Recalibration from owner verdicts (2026-11-05, composer-4)
+- Planner covers win; other photos open only when no candidate fits a cover page.
+- Look-alike threshold 0.42 -> 0.25 (near-duplicates only); two poses of one moment stay in sequence.
+- Floating-card and weak-cover thresholds 0.72/0.85 -> 0.5; titled cover bonus 0.5 -> 1.5.
+- A photo borrowed from the next moment pays 1.0 when it shares a slide with this moment's photos
+  (not in input-order mode). Capture time and feature-print distance did not separate the owner's
+  accepted pairs from rejected ones (both ~0.84); the planner's moments are the only event signal.
+- Live run 0f4392: c2 returns to the owner's yes version (titled "Mist, tea, together", planting
+  pair in sequence). c1 cannot open on the couple photo because the baseline now uses it, so c1 is
+  eight single slides; left as is (baseline-cover rule predates this work).
+- 208/208 tests pass. Owner to rate the 9 new sheets in taste10 (before verdicts carried over).
+
+#### Owner verdicts on composer-4 (2026-11-07, taste10, 8 of 9 rated; 6a3c0b c1 unrated)
+| run · option | before | composer-3 | composer-4 |
+|---|---|---|---|
+| 0f4392 c1 | yes | no | almost |
+| 0f4392 c2 | yes | no | yes ("cringey cover text") |
+| 0f4392 c3 | yes | yes | yes |
+| 547052 c1 | almost | yes | almost |
+| 547052 c2 | almost | almost | yes |
+| 6a3c0b c2 | no | almost | almost ("bad photo selection for slide 3") |
+| 6d87c2 c1 | no | almost | no |
+| 6d87c2 c2 | almost | no | almost (dead-space) |
+- Points (yes 2, almost 1, no 0) on the 8 rated: before 9, composer-3 7, composer-4 10.
+- Newest run recovered from 1 yes to 2 yes; c1 is held back by the baseline-cover rule.
+- Critic agreement with the owner: 83% overall (was 56%); 17/19 on the new after sheets, which
+  the weights were not fitted to.
+- Still wrong: slides that pair two events the planner put in one moment (6d87c2 c1 arcade +
+  banquet; 6a3c0b c2 wedding stage + lunch hall), small cards on cream in 6d87c2, and the
+  model's cover titles.
+
+## No floating cards + A/B rating (2026-11-07, composer-5)
+Proposal: docs/superpowers/specs/2026-11-07-aesthetic-posts-rethink.md (Q1 + Q2).
+- [x] House pages for every option (family "house", like "layouts"): a landscape bridged edge to
+      edge across two slides, a large framed card, the whole wide frame. (The stacked pair was
+      built and removed: feature distance could not keep two events apart.)
+- [x] Retire the 0.51-0.53 white landscape cards.
+- [x] Tonal ground: any single-photo slide under 70% coverage on a white/cream page gets a ground
+      drawn from its own photo (deep for tight options, light tint for airy); text flips to light on deep.
+- [x] Critic and search: dead space on white/cream starts at 0.58; a toned card is judged at 0.5.
+- [x] Renderers (CarouselRenderer, DocumentRenderer) draw `tone:<asset>:<deep|light>`.
+- [x] `ak14 taste ab <dirA> <dirB> <out>`: blind side-by-side page; import stores preferences;
+      summary reports win rates. Rate page gains per-slide love/cut marks.
+- [x] E2E tests; full suite; review on copies (taste11) vs taste10; owner A/B.
+
+- Not done: per-slide love marks on the rate page (the A/B page has per-slide cut marks).
+- The taste10 vs taste11 A/B was never rated: the temp folder was cleaned and taste10 is gone.
+
+## Postable without the owner (2026-11-12, composer-6)
+Owner's brief: "set a goal that, without my help, you have to create what I intend to create."
+Goal: every designed option on the stored runs keeps every rule the owner's ratings imply, checked
+by a written contract (`ak14 taste contract`), and reads as one designed post: one ground, one
+type voice, a real cover, no mixed-event slides.
+
+- [x] One look per option (`Look`): a single ground for every slide that shows background (deep
+      mat in the cover's hue for tight options, paper for airy), square-cornered cards, the title
+      in one face (Instrument Serif, or tracked capitals for busy options), a shared grade, no
+      date captions.
+- [x] Cover words (`TitleVoice`): triads and worn words ("together", "memories", "vibes") are
+      refused; the next choice is the planner's name for the cover's own moment; none is allowed.
+- [x] House pages: full-width square (80% coverage) and a titled opener with a band for the title.
+- [x] Scene kinship (`SceneKinship`): photos share a slide only when Vision's labels give them a
+      common setting and the same occasion (dining, ceremony, ride, water), or they were taken
+      within 20 minutes. Soft cost 5.0 in the search; `mixed-scene` finding in the critic.
+- [x] The slide limit is a real limit: over-limit cost 12, charged during the search from a lower
+      bound; the beam keeps the 8 most compact paths; shared pages always reach the shortlist;
+      the rerank drops candidates over the limit when one fits.
+- [x] `ak14 taste contract <dir>`: the owner's rules as checks on finished options.
+- [x] `ak14 taste ab <dir> <dir> <out>` with one folder twice: stored original vs recomposition.
+- [x] Selection: the ranker rewards a readable face (10% of frame height) where it used to reward
+      three or more faces; `TasteProfile` fills the ranker's unused user-signal term.
+- [x] App: exports and removed photos are logged by id and learned into
+      `Application Support/AK14/taste-profile.json`; the next shortlist reads it. Options are named
+      by their cover words. The replace sheet lists the same moment's photos first.
+
+### Review (2026-11-12)
+- Review on copies of the 4 stored runs (`.ak14-cache/taste/c6`): mean critic cost of designed
+  options 2.39 -> 0.68. Owner contract: stored originals break 13 rules across 9 options; the
+  recompositions break 0. Scene kinship flags the four originals the owner marked down for
+  coherence and none of the three they rated yes.
+- Tests: `swift test --jobs 2` 209/210. The one failure is
+  `sixtyPhotoPoolStaysInsideTheSimulatorGuard` (0.8 s wall clock), which runs in 0.38 s alone and
+  fails only under suite load, as recorded on 2026-11-05. iOS device-target build succeeded.
+- Not verified: nothing was run on the phone. The app changes (taste learning on export, option
+  names, replace order) compile for the device and the profile is covered by an E2E test, but no
+  one has tapped through them.
+- Not rated: no owner verdict exists for composer-6. The blind page is
+  `.ak14-cache/taste/c6-ab/ab.html` (stored original vs recomposition, 9 pairs).
+- Claude's own reading of the sheets, which is not evidence: the dark mat and the paper ground
+  both read as designed; the tracked-capitals title is small next to the serif; 0f4392 c1 shows
+  the planting scene on two consecutive slides; legacy run 6d87c2 c1 is still 12 slides for 10
+  photos; 6d87c2 c2 still opens on the arcade ride the legacy plan chose.
+- Open for the owner: rate the A/B page; say whether paper or the dark mat should be the default;
+  go-ahead for paid planner runs (storyboard with events and title voice); commit.
+
+## Owner decisions applied (2026-11-12, composer-7)
+
+- [x] Import the owner's blind A/B file: recomposition 4, stored original 1 (of 5 rated)
+- [x] Paper is the default ground; dark mat chosen automatically for dim photo sets
+- [x] Planner prompt v11: one-setting moments, readable faces, plain 1-4 word titles
+- [x] No scene label printed as a title when the planner offered none
+- [x] Three paid planner runs (about $0.02); review set in `.ak14-cache/taste/c7`
+- [x] Remove unused `Ground.dress` and `Ground.deep(for:)`
+
+### Review
+
+- Suite 209/210 (the load-only timing guard); iOS device build succeeded.
+- Contract: c7 has 7 designed options and 0 broken rules; stored runs still 13 before, 0 after.
+- No stored or new run has dim photos, so the dark mat is exercised only by the E2E fixture.
+- Not verified: no owner rating of c7; nothing run on the phone.
+- Open: the owner's note on photo choice is addressed only in the planner prompt, unmeasured.

@@ -48,6 +48,9 @@ public enum PageSearch {
         var cover: AssetID?
         var score = 0.0
         var whiteCards = 0
+        var slides = 0
+        /// Slides over the limit already charged, from the fewest slides the rest could take.
+        var overage = 0
         var pathKey = ""
         var key: String { "\(moment)|" + pathKey }
 
@@ -74,6 +77,13 @@ public enum PageSearch {
         return moments
     }
 
+    /// Families whose pages every option may use alongside its own family. `house` holds AK14's
+    /// own landscape pages (a photo bridged across two slides, a large card, the whole wide frame),
+    /// so no family is left with only small cards for wide photos. A house stacked pair was tried
+    /// and removed: feature-print distance cannot tell a hilltop group from a banquet hall (0.57),
+    /// so pairing waits for planner event tags.
+    public static let sharedFamilies: Set<String> = ["layouts", "house"]
+
     /// Ranks fitting families with a cover-capable single page first; returns at most four.
     public static func candidateFamilies(_ pages: [DesignedSet], photos: [AssetID], context: CompositionContext,
                                          limit: Int = 4) -> [String] {
@@ -88,7 +98,7 @@ public enum PageSearch {
             }.count
             return (family, count, pages.contains { $0.slideCount == 1 && $0.coverCapable == true })
         }
-        let fitting = ranked.filter { $0.family != "layouts" && $0.count > 0 }
+        let fitting = ranked.filter { !sharedFamilies.contains($0.family) && $0.count > 0 }
         let sorted = fitting.sorted {
             if $0.cover != $1.cover { return $0.cover }
             return $0.count != $1.count ? $0.count > $1.count : $0.family < $1.family
@@ -98,6 +108,15 @@ public enum PageSearch {
 
     public static func search(_ direction: Direction, id: String, family: String, pages all: [DesignedSet],
                               context: CompositionContext, seed: UInt64, excludedCovers: Set<AssetID> = []) -> Result? {
+        top(direction, id: id, family: family, pages: all, context: context, seed: seed,
+            excludedCovers: excludedCovers, limit: 1).first
+    }
+
+    /// The best `limit` distinct finished carousels for one family, best search score first.
+    /// The taste critic reranks these by how the finished slides look.
+    public static func top(_ direction: Direction, id: String, family: String, pages all: [DesignedSet],
+                           context: CompositionContext, seed: UInt64, excludedCovers: Set<AssetID> = [],
+                           limit: Int) -> [Result] {
         var moments = direction.moments.isEmpty ? legacyMoments(direction) : direction.moments
         if context.keepOrder, direction.moments.isEmpty,
            moments.flatMap(\.photos) != direction.orderedAssetIDs {
@@ -107,9 +126,9 @@ public enum PageSearch {
             }
         }
         let photos = moments.flatMap(\.photos)
-        guard let firstPhoto = photos.first else { return nil }
+        guard let firstPhoto = photos.first else { return [] }
         let pages = all.filter {
-            $0.aspect == context.aspect && ($0.familyID == family || $0.familyID == "layouts")
+            $0.aspect == context.aspect && ($0.familyID == family || sharedFamilies.contains($0.familyID))
                 && !$0.expandedSlots.isEmpty && $0.slideCount > 0
         }.sorted { $0.id < $1.id }
         let byID = Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -119,14 +138,66 @@ public enum PageSearch {
         let rank = Dictionary(moments.flatMap { moment in
             moment.photos.enumerated().map { ($0.element, 1 - Double($0.offset) / Double(max(moment.photos.count, 1))) }
         }, uniquingKeysWith: max)
-        let shapes = context.photos.mapValues {
-            ShapeClass.of(aspect: Double($0.pixelWidth) / Double(max($0.pixelHeight, 1)))
-        }
         let layout = LayoutContext(aspect: context.aspect, photos: context.photos, features: context.features,
                                    stylePack: context.stylePack, seed: seed, storyHint: context.storyHint,
                                    pages: pages, keepOrder: context.keepOrder)
         let emptyPlan = CarouselPlan(id: id, brief: direction.brief, direction: direction,
                                      compositionSeed: String(seed, radix: 16), slides: [])
+        // Two photos that read as the same shot count once toward a moment's minimum, and a
+        // look-alike of a photo already shown costs taste (most when it lands on the next slide).
+        var lookalikes: [AssetID: Set<AssetID>] = [:]
+        for (pair, distance) in context.visualDistances where distance < TasteCritic.Weights.lookalikeDistance && pair.a != pair.b {
+            lookalikes[pair.a, default: []].insert(pair.b)
+            lookalikes[pair.b, default: []].insert(pair.a)
+        }
+        func alike(_ a: AssetID, _ b: AssetID) -> Bool { lookalikes[a]?.contains(b) ?? false }
+        let distinctLooks: [Int] = moments.map { moment in
+            var looks: [AssetID] = []
+            for photo in moment.photos where !looks.contains(where: { alike($0, photo) }) { looks.append(photo) }
+            return looks.count
+        }
+        // Each slot's slide within its page and its area on that slide, computed once per search.
+        let slotGeometry: [String: [(slide: Int, area: Double)]] = byID.mapValues { page in
+            page.expandedSlots.map { slot in
+                (Int(floor(slot.frame.x + slot.frame.width / 2)), min(1, slot.frame.width) * min(1, slot.frame.height))
+            }
+        }
+        func tasteCost(_ page: DesignedSet, _ placed: [SlotAssignment.Placed], first: Bool) -> Double {
+            guard let geometry = slotGeometry[page.id] else { return 0 }
+            let titled = first && !(page.texts?.isEmpty ?? true)
+            let blank = Ground.isBlank(page.background)
+            var cost = 0.0
+            for offset in 0..<page.slideCount {
+                var count = 0, area = 0.0
+                for item in placed where geometry[item.slotIndex].slide == offset {
+                    count += 1; area = max(area, geometry[item.slotIndex].area)
+                }
+                // A lone card on a blank page is matted in its photo's tone when it is
+                // materialized; edge-to-edge photos, bridges and pairs still read stronger.
+                let toned = count == 1 && blank && area < Ground.cardCoverage
+                if toned { cost += PageScore.tonedCard }
+                let lonely = toned || !blank ? TasteCritic.Weights.lonelyCoverage : TasteCritic.Weights.blankCoverage
+                if count == 1, area < lonely {
+                    cost += TasteCritic.Weights.deadSpace * (lonely - area) * (titled && offset == 0 ? 0.4 : 1)
+                }
+                if first, offset == 0, count > 0, area < TasteCritic.Weights.coverCoverage {
+                    cost += TasteCritic.Weights.weakCover * (TasteCritic.Weights.coverCoverage - area)
+                }
+            }
+            return cost
+        }
+        // The most photos any page puts on one slide: the rest of the story needs at least
+        // (photos still required) / this many slides, so a path heading over the limit pays as it
+        // goes instead of crowding fuller pages out of the beam and paying only at the end.
+        let densest = max(1, pages.map { Int((Double($0.expandedSlots.count) / Double($0.slideCount)).rounded(.up)) }.max() ?? 1)
+        func charge(_ state: inout State, needed: Int) {
+            guard let limit = context.maxSlides else { return }
+            let over = max(0, state.slides + (needed + densest - 1) / densest - limit)
+            if over > state.overage {
+                state.score -= PageScore.slideOverLimit * Double(over - state.overage)
+                state.overage = over
+            }
+        }
         var cache: [String: SlotAssignment.Result] = [:]
         var failedAssignments: Set<String> = []
         var titleCache: [String: Bool] = [:]
@@ -163,7 +234,7 @@ public enum PageSearch {
             if context.exactSet || context.keepOrder { return (moment.photos.count, moment.photos.count) }
             let required = moment.photos.filter(mandatory.contains).count
             let extraCover = state.cover.map { moment.photos.contains($0) && !mandatory.contains($0) ? 1 : 0 } ?? 0
-            return (min(moment.sizeRange.lowerBound, moment.photos.count),
+            return (max(required, min(moment.sizeRange.lowerBound, moment.photos.count, distinctLooks[index])),
                     min(moment.photos.count, max(moment.sizeRange.upperBound, required + extraCover)))
         }
         func usedCount(_ index: Int, _ state: State) -> Int {
@@ -207,33 +278,28 @@ public enum PageSearch {
             let used = usedCount(state.moment, state)
             let first = state.steps.isEmpty
             let shapePool = pool(remaining) + (hero.map { [$0] } ?? [])
-            let fitting = pages.filter {
-                (!first || ($0.slideCount == 1 && $0.coverCapable == true))
-                    && slots[$0.id]!.count <= shapePool.count + 1
+            // A page spanning slides (a bridged photo) is allowed under a slide limit only while the
+            // photos still to come fit in the remaining slides at one per slide.
+            let stillNeeded = moments.indices.dropFirst(state.moment).reduce(0) { total, index in
+                total + max(0, bounds(index, state).lower - usedCount(index, state))
             }
-            let availableShapes = Set(shapePool.compactMap { shapes[$0] })
-            let pageLimit = first ? fitting.count : PageScore.pagesPerStep
-            let ranked = fitting.map { page -> (DesignedSet, Int) in
-                let matches = slots[page.id]!.filter { availableShapes.contains(ShapeClass.of(aspect: $0.aspect)) }.count
-                let repeated = state.steps.contains { $0.geometry == geometry[page.id] } ? 10 : 0
-                return (page, matches - repeated)
-            }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.id < $1.0.id }
-                .prefix(pageLimit).map(\.0)
+            let fitting = pages.filter { page in
+                (!first || (page.slideCount == 1 && page.coverCapable == true))
+                    && (first || page.pageRole != "opener")
+                    && (page.slideCount == 1 || context.maxSlides.map {
+                        state.slides + page.slideCount + max(0, stillNeeded - slots[page.id]!.count) <= $0
+                    } ?? true)
+                    && slots[page.id]!.count <= shapePool.count + 1
+            }
             // Paths with the same local selection have identical tuple feasibility. Earlier
             // moments and page history affect scoring/ranking, but never assignment constraints.
             let localPhotos = moments[state.moment].photos
                 + (state.moment + 1 < moments.count ? moments[state.moment + 1].photos : [])
             let localUsed = localPhotos.filter(state.used.contains)
-            var results: [State] = []
-            var fittingCoverPages = 0
-            for page in ranked {
-                // The opening cap applies to feasible pages: a shape match alone must not
-                // hide the only cover page whose crop and subject constraints pass.
-                if first, fittingCoverPages == PageScore.pagesPerStep { break }
+            func candidates(for page: DesignedSet) -> [Candidate] {
                 let key = CandidateKey(pageID: page.id, moment: state.moment, used: localUsed, cover: state.cover, hero: hero)
-                let candidates: [Candidate]
                 if let cached = candidateCache[key] {
-                    candidates = cached
+                    return cached
                 } else {
                     var computed: [Candidate] = []
                     for ids in tuples(page, state: state, hero: hero) {
@@ -254,30 +320,75 @@ public enum PageSearch {
                             guard ids.filter({ moments[state.moment].photos.contains($0) }) == Array(remaining.prefix(currentIDs.count)) else { continue }
                             if ids.contains(where: { !moments[state.moment].photos.contains($0) }), currentIDs.count != remaining.count { continue }
                         }
-                        guard let fit = assign(ids, page, hero: hero) else { continue }
+                        let lead = hero ?? ids.sorted {
+                            let a = rank[$0] ?? 0, b = rank[$1] ?? 0
+                            return a == b ? $0 < $1 : a > b
+                        }.first
+                        guard let fit = assign(ids, page, hero: lead) else { continue }
+                        // A photo borrowed from the next moment should not share a slide with this
+                        // moment's photos: owners read such slides as incoherent. In input order the
+                        // moments are only the owner's sequence, so grouping across them is expected.
+                        let foreign = ids.filter { $0 != hero && !moments[state.moment].photos.contains($0) }
+                        var mixedSlide = false
+                        if !context.keepOrder, !foreign.isEmpty, let slideOf = slotGeometry[page.id] {
+                            let slide = { (id: AssetID) in fit.placed.first { $0.assetID == id }.map { slideOf[$0.slotIndex].slide } }
+                            let foreignSlides = Set(foreign.compactMap(slide))
+                            mixedSlide = ids.contains { !foreign.contains($0) && slide($0).map(foreignSlides.contains) == true }
+                        }
+                        // Photos that share a slide must read as one scene, whichever moment they came from.
+                        var strangers = 0
+                        if !context.keepOrder, ids.count > 1, let slideOf = slotGeometry[page.id] {
+                            let bySlide = Dictionary(grouping: fit.placed, by: { slideOf[$0.slotIndex].slide })
+                            strangers = bySlide.values.reduce(0) {
+                                $0 + min(1, SceneKinship.strangers($1.map(\.assetID), features: context.features, photos: context.photos))
+                            }
+                        }
                         computed.append(Candidate(photos: ids, fit: fit,
                                                   key: page.id + ":" + ids.map(\.rawValue).joined(separator: ","),
                                                   step: Step(pageID: page.id, photos: ids, placed: fit.placed,
                                                              geometry: geometry[page.id]!, role: page.pageRole ?? "grid"),
                                                   storyRank: ids.reduce(0) { $0 + PageScore.storyRank * (rank[$1] ?? 0) },
-                                                  movedCost: PageScore.movedPhoto * Double(ids.filter {
-                                                      $0 != hero && !moments[state.moment].photos.contains($0)
-                                                  }.count)))
+                                                  movedCost: PageScore.movedPhoto * Double(foreign.count)
+                                                      + (mixedSlide ? PageScore.mixedMomentSlide : 0)
+                                                      + PageScore.strangers * Double(strangers)))
                     }
                     candidateCache[key] = computed
-                    candidates = computed
+                    return computed
                 }
+            }
+            // Rank feasible page/tuple assignments, not shape labels or tuple counts.
+            // Cached candidates include moment bounds, hero, order, face and seam checks.
+            let scoredPages = fitting.compactMap { page -> (page: DesignedSet, score: Double)? in
+                let fits = candidates(for: page)
+                guard let best = fits.map({ -$0.fit.cost / Double(max(1, $0.photos.count)) }).max() else { return nil }
+                let repeated = state.steps.contains { $0.geometry == geometry[page.id] } ? 1.0 : 0.0
+                return (page, best - repeated)
+            }.sorted {
+                $0.score == $1.score ? $0.page.id < $1.page.id : $0.score > $1.score
+            }
+            // Single-photo pages fit almost anything and would fill the whole shortlist, so the best
+            // shared pages always get a place: without them a slide limit cannot be met.
+            let shortlist = scoredPages.prefix(PageScore.pagesPerStep).map(\.page)
+            let shared = scoredPages.dropFirst(PageScore.pagesPerStep).filter { slots[$0.page.id]!.count > 1 }
+                .prefix(PageScore.sharedPagesPerStep).map(\.page)
+            let ranked = shortlist + shared
+            var results: [State] = []
+            for page in ranked {
+                let candidates = candidates(for: page)
                 guard !candidates.isEmpty else { continue }
-                if first { fittingCoverPages += 1 }
                 let repeated = state.steps.contains { $0.geometry == geometry[page.id] }
                 let previous = state.steps.suffix(2)
                 let monotonous = previous.count == 2 && (previous.allSatisfy { $0.role == (page.pageRole ?? "grid") }
                     || previous.allSatisfy { $0.geometry == geometry[page.id] })
                 for candidate in candidates {
                     let ids = candidate.photos, fit = candidate.fit
+                    // An opener keeps a band for the title; without words it is an empty band.
+                    if page.pageRole == "opener", !titleRenders(ids, page, fit: fit, hero: hero) { continue }
                     var result = state
                     result.append(candidate.step, key: candidate.key)
                     result.used.formUnion(ids)
+                    result.slides += page.slideCount
+                    charge(&result, needed: max(0, stillNeeded - ids.count))
                     result.score += page.familyID == "layouts" ? PageScore.gridPage : PageScore.authoredPage
                     if let previous = state.steps.last?.pageID.flatMap({ byID[$0] }),
                        let source = previous.sourceTemplate, source == page.sourceTemplate,
@@ -287,14 +398,41 @@ public enum PageSearch {
                     if first, titleRenders(ids, page, fit: fit, hero: hero) { result.score += PageScore.titledCover }
                     result.score += candidate.storyRank
                     result.score -= PageScore.cropCost * fit.cost
-                    let occupied = Set(fit.placed.map { item in
+                    // Keep the strongest story-ranked body photo visually prominent when
+                    // the authored geometry permits it. This stays soft: crop safety and
+                    // complete assignment are decided first by SlotAssignment.
+                    if !first, let lead = ids.sorted(by: {
+                        let a = rank[$0] ?? 0, b = rank[$1] ?? 0
+                        return a == b ? $0 < $1 : a > b
+                    }).first,
+                       let placement = fit.placed.first(where: { $0.assetID == lead }) {
+                        let areas = page.expandedSlots.map { $0.frame.width * $0.frame.height }
+                        let largest = areas.max() ?? 0
+                        let leadArea = areas.indices.contains(placement.slotIndex) ? areas[placement.slotIndex] : 0
+                        result.score -= 2.0 * max(0, largest - leadArea)
+                    }
+                    // A photo bridged across the seam occupies both slides it spans.
+                    let occupied = Set(fit.placed.flatMap { item -> [Int] in
                         let frame = page.expandedSlots[item.slotIndex].frame
-                        return Int(floor(frame.x + frame.width / 2))
+                        return Array(Int(floor(frame.x))..<max(Int(floor(frame.x)) + 1, Int(ceil(frame.x + frame.width - 1e-6))))
                     })
                     result.score -= PageScore.blankRunMember * Double(page.slideCount - occupied.count)
                     if repeated { result.score -= PageScore.repeatedPage }
                     if monotonous { result.score -= PageScore.monotony }
                     result.score -= candidate.movedCost
+                    // The critic's dead-space and cover costs, judged from the page's own slots so
+                    // the search and the final review agree on what a finished slide looks like.
+                    result.score -= tasteCost(page, fit.placed, first: first)
+                    if !lookalikes.isEmpty {
+                        let previousPhotos = state.steps.last?.photos ?? []
+                        for (index, photo) in ids.enumerated() {
+                            guard let twins = lookalikes[photo] else { continue }
+                            if ids[..<index].contains(where: twins.contains) || previousPhotos.contains(where: twins.contains) {
+                                result.score -= PageScore.lookalikeNext
+                            }
+                            else if !twins.isDisjoint(with: state.used) { result.score -= PageScore.lookalikeLater }
+                        }
+                    }
                     results.append(result)
                 }
             }
@@ -304,7 +442,9 @@ public enum PageSearch {
             var result = state
             result.append(Step(pageID: nil, photos: [photo], placed: [], geometry: "white", role: "statement"))
             result.used.insert(photo)
+            result.slides += 1
             result.whiteCards += 1
+            charge(&result, needed: 0)
             result.score -= state.steps.isEmpty ? PageScore.whiteCardCover : PageScore.whiteCard
             return result
         }
@@ -313,6 +453,7 @@ public enum PageSearch {
         initial.moment = moments.firstIndex { !$0.photos.isEmpty } ?? 0
         var warnings: [String] = []
         var beam: [State] = []
+        var plannedCover: AssetID?, plannedFits = false
         if context.keepOrder {
             initial.cover = firstPhoto
             beam = expand(initial, hero: firstPhoto)
@@ -324,34 +465,64 @@ public enum PageSearch {
             let safe = available.filter { !context.flagged.contains($0) }
             let choices = safe.isEmpty ? available : safe
             let preferred = candidates.filter(choices.contains)
+            plannedCover = candidates.first
             var cover = preferred.first ?? choices.first ?? firstPhoto
-            for candidate in preferred {
+            // The planner's cover candidates compete in one beam, each step down its ranking paying a
+            // cost. Owner ratings preferred the planner's covers, so other photos open only when none
+            // of the candidates fits a cover page.
+            var openers: [AssetID] = []
+            for (rank, candidate) in preferred.enumerated() {
                 var opening = initial
                 opening.cover = candidate
-                let fitting = expand(opening, hero: candidate)
-                if !fitting.isEmpty { cover = candidate; beam = fitting; break }
+                var fitting = expand(opening, hero: candidate)
+                for index in fitting.indices { fitting[index].score -= PageScore.lowerRankedCover * Double(rank) }
+                if !fitting.isEmpty { openers.append(candidate); beam += fitting }
             }
-            if beam.isEmpty {
-                // Moment photos are ranked best first. A remote opener is consumed from its
-                // own moment, just like an explicit cover candidate, without a move penalty.
-                for candidate in choices where !preferred.contains(candidate) {
+            // An unplanned opener must be a people photo from the first half of the story (faces
+            // readable at thumbnail size, not a low-feeling triage pick): looks alone would open
+            // on a plate of food or an arcade ride.
+            let earlyStory = Set(photos.prefix(max(3, photos.count / 2)))
+            func canOpen(_ photo: AssetID) -> Bool {
+                guard earlyStory.contains(photo),
+                      let largest = context.features[photo]?.faces.map(\.box.height).max(), largest >= 0.05 else { return false }
+                return (context.triage[photo]?.emotionalValue ?? 3) >= 3
+            }
+            // Gated pass first; if nothing at all can open, any photo may (a usable page beats a white card).
+            for gated in [true, false] where openers.isEmpty {
+                for candidate in choices where !preferred.contains(candidate) && !openers.contains(candidate)
+                    && (!gated || canOpen(candidate)) {
+                    if !openers.isEmpty, context.exactSet { break }
                     var opening = initial
                     opening.cover = candidate
-                    let fitting = expand(opening, hero: candidate)
-                    if !fitting.isEmpty { cover = candidate; beam = fitting; break }
+                    var fitting = expand(opening, hero: candidate)
+                    for index in fitting.indices { fitting[index].score -= PageScore.unplannedCover }
+                    if !fitting.isEmpty { openers.append(candidate); beam += fitting }
+                    if openers.count >= PageScore.coverOpeners || (!gated && !openers.isEmpty) { break }
                 }
+            }
+            if let first = openers.first { cover = first }
+            plannedFits = plannedCover.map(openers.contains) ?? false
+            if !openers.contains(where: preferred.contains) {
                 warnings.append("\(id): cover candidates excluded or unusable; using \(cover.rawValue)")
             }
             initial.cover = cover
             if allowed.isEmpty {
                 warnings.append("\(id): no non-excluded opening photo; ignoring cover exclusions for \(cover.rawValue)")
             }
-            if let candidate = candidates.first, cover != candidate {
-                warnings.append("\(id): cover \(cover.rawValue) chosen because \(candidate.rawValue) fits no cover page")
-            }
             if beam.isEmpty { beam = [whiteCard(initial, photo: cover)] }
         }
+        /// Under a slide limit the beam keeps a few of the most compact paths (most photos per
+        /// slide) whatever they score so far: sharing a slide costs at once, while running over
+        /// the limit is only certain near the end, by which time the compact paths would be gone.
         func prune(_ states: [State]) -> [State] {
+            let best = pruneByScore(states, width: PageScore.beamWidth)
+            guard context.maxSlides != nil, states.count > best.count else { return best }
+            func compactness(_ state: State) -> Int { state.used.count - state.slides }
+            guard let most = states.map(compactness).max(), !best.contains(where: { compactness($0) == most }) else { return best }
+            let compact = pruneByScore(states.filter { compactness($0) == most }, width: PageScore.compactPaths)
+            return Array(best.dropLast(compact.count)) + compact
+        }
+        func pruneByScore(_ states: [State], width: Int) -> [State] {
             // Scores order the beam before tie-break keys. Only build/sort keys for score
             // groups that can reach the beam, preserving the same global ordering and dedup.
             var groups: [Double: [State]] = [:]
@@ -361,7 +532,7 @@ public enum PageSearch {
                 let keyed = (groups[score] ?? []).map { (state: $0, key: $0.key) }.sorted { $0.key < $1.key }
                 for entry in keyed where seen.insert(entry.key).inserted {
                     result.append(entry.state)
-                    if result.count == PageScore.beamWidth { return result }
+                    if result.count == width { return result }
                 }
             }
             return result
@@ -395,27 +566,60 @@ public enum PageSearch {
         func finalScore(_ state: State) -> Double {
             guard let target = context.maxSlides else { return state.score }
             let count = state.steps.reduce(0) { $0 + ($1.pageID.flatMap { byID[$0]?.slideCount } ?? 1) }
-            return state.score - PageScore.slideCountMiss * Double(max(0, abs(count - target) - 1))
+            // The owner's slide count is a limit: one slide short is free, any slide over is costly.
+            return state.score - PageScore.slideCountMiss * Double(max(0, target - count - 1))
+                - PageScore.slideOverLimit * Double(max(0, count - target - state.overage))
         }
         // Every transition consumes a photo or advances a moment, so the dynamic guard is above
         // the longest path. White cards ensure even an empty catalogue has a complete result.
-        guard let best = finished.max(by: {
-            finalScore($0) != finalScore($1) ? finalScore($0) < finalScore($1) : $0.key > $1.key
-        }) else {
+        let scoredFinished = finished.map { (state: $0, score: finalScore($0), key: $0.key) }
+        func better(_ a: (state: State, score: Double, key: String), _ b: (state: State, score: Double, key: String)) -> Bool {
+            a.score != b.score ? a.score > b.score : a.key < b.key
+        }
+        let ranked = (limit <= 1 ? scoredFinished.min(by: better).map { [$0] } ?? [] : scoredFinished.sorted(by: better)).map(\.state)
+        // Paths that differ only in tuple order lay out identically; keep one of each layout.
+        var seenLayouts = Set<String>()
+        let best = ranked.filter { state in
+            seenLayouts.insert(state.steps.map { step in
+                (step.pageID ?? "white") + ":" + step.placed.map { "\($0.slotIndex)=\($0.assetID.rawValue)" }.sorted().joined(separator: ",")
+                    + (step.pageID == nil ? step.photos.map(\.rawValue).joined() : "")
+            }.joined(separator: "|")).inserted
+        }.prefix(limit <= 1 ? 1 : limit * 3)
+        guard !best.isEmpty else {
             var fallback = beam.first ?? initial
             for photo in photos where !fallback.used.contains(photo) { fallback = whiteCard(fallback, photo: photo) }
             let fallbackWarnings = fallback.steps.filter { $0.pageID == nil }.map {
                 "\(id): \($0.photos[0].rawValue) fits no available page; white card"
             }
-            return Result(plan: materialize(fallback, plan: emptyPlan, pages: byID, context: layout),
-                          score: finalScore(fallback), family: family, whiteCards: fallback.whiteCards,
-                          warnings: warnings + fallbackWarnings)
+            return [Result(plan: materialize(fallback, plan: emptyPlan, pages: byID, context: layout),
+                           score: finalScore(fallback), family: family, whiteCards: fallback.whiteCards,
+                           warnings: warnings + fallbackWarnings)]
         }
-        warnings += best.steps.filter { $0.pageID == nil }.map {
-            "\(id): \($0.photos[0].rawValue) fits no available page; white card"
+        // Distinct beam paths can still materialize the same slides; keep one of each.
+        var seenPlans = Set<Data>()
+        let results: [Result] = best.map { state in
+            var cardWarnings = state.steps.filter { $0.pageID == nil }.map {
+                "\(id): \($0.photos[0].rawValue) fits no available page; white card"
+            }
+            if let planned = plannedCover, let cover = state.cover, cover != planned {
+                cardWarnings.insert(plannedFits
+                    ? "\(id): cover \(cover.rawValue) chosen over \(planned.rawValue); it makes a stronger carousel"
+                    : "\(id): cover \(cover.rawValue) chosen because \(planned.rawValue) fits no cover page", at: 0)
+            }
+            return Result(plan: materialize(state, plan: emptyPlan, pages: byID, context: layout),
+                          score: finalScore(state), family: family, whiteCards: state.whiteCards,
+                          warnings: warnings + cardWarnings)
         }
-        return Result(plan: materialize(best, plan: emptyPlan, pages: byID, context: layout),
-                      score: finalScore(best), family: family, whiteCards: best.whiteCards, warnings: warnings)
+        return Array(results.filter { result in
+            let layout = result.plan.slides.flatMap { slide -> [String] in
+                guard let placement = slide.placement else { return [] }
+                return [placement.pageID] + (placement.slide?.elements ?? []).map { element in
+                    let f = element.frame
+                    return "\(element.assetID?.rawValue ?? "")@\(Int(f.x * 100)),\(Int(f.y * 100)),\(Int(f.width * 100))"
+                }
+            }
+            return seenPlans.insert((try? JSONEncoder().encode(layout)) ?? Data()).inserted
+        }.prefix(max(1, limit)))
     }
 
     /// Geometry, rather than catalogue id, identifies repeated authored pages.
@@ -481,6 +685,7 @@ public enum PageSearch {
                                              decorations: [], stamps: [], placement: placement))
             }
         }
+        Look.finish(&plan, context: context)
         return plan
     }
 }

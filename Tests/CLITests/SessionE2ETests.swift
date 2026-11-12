@@ -201,7 +201,7 @@ struct SessionE2ETests {
         func families(_ plan: CarouselPlan) -> Set<String> {
             Set(plan.slides.compactMap(\.placement?.pageID).compactMap { id in
                 pages.first { $0.id == id }?.familyID
-            }).subtracting(["layouts", "white-card"])
+            }).subtracting(PageSearch.sharedFamilies.union(["white-card"]))
         }
         #expect(families(original).count == 1)
         // Reserve the removed photo as the sibling cover, so search has a distinct opening in every mode.

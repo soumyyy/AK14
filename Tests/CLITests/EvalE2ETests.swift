@@ -153,7 +153,8 @@ private func evalRun(_ tmp: TempDirectory, folder: URL, aspect: CarouselAspect? 
                     else { nonWhiteSlides.append(slide) }
                 }
                 for element in slide.elements where element.kind == .photo {
-                    let crop = try #require(element.crop)
+                    // A photo bridged across the seam shows its share on each slide; judge its placed crop.
+                    let crop = try #require(plan.slides[index].placement?.placed.first { $0.assetID == element.assetID }?.crop ?? element.crop)
                     #expect(crop.width * crop.height >= SlotAssignment.cropFloor)
                     #expect(CropPlanner.facesFit(element.assetID.flatMap { features[$0] }, crop: crop))
                     #expect(element.frame.x >= 0 && element.frame.y >= 0)

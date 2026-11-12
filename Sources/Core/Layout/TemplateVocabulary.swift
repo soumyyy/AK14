@@ -224,7 +224,7 @@ public enum TemplateVocabulary {
                 buckets[slide].append(element)
             }
         }
-        let title = storyTitle(plan: plan, context: context)
+        let title = storyTitle(plan: plan, context: context, cover: window.first?.photos.first?.assetID)
         var localTitleUsed = titlePlaced
         var localCaptions = captionCount
         for text in set.texts ?? [] where text.role != "accent" {
@@ -262,7 +262,9 @@ public enum TemplateVocabulary {
             return ResolvedSlide(index: start + offset, primitive: slide.primitive, requestedPrimitive: slide.primitive,
                                  background: set.background, grain: 0, filmEdge: false,
                                  elements: elements, warnings: [],
-                                 variant: "template.\(set.id)", metrics: metrics(elements))
+                                 variant: "template.\(set.id)", metrics: metrics(elements, placedCrops: assigned.filter {
+                                     $0.slot.frame.x < Double(offset + 1) && $0.slot.frame.x + $0.slot.frame.width > Double(offset)
+                                 }.map(\.crop)))
         }
         titlePlaced = localTitleUsed
         captionCount = localCaptions
@@ -271,14 +273,16 @@ public enum TemplateVocabulary {
 
     /// Coverage and crop loss score a template page like any other. Hierarchy is authored by the layout,
     /// so there is no hero share to judge.
-    private static func metrics(_ elements: [ResolvedElement]) -> SlideMetrics {
+    /// Crop loss is judged on each photo's placed crop: a photo bridged across the seam shows
+    /// only its share on each slide, which is not a loss.
+    private static func metrics(_ elements: [ResolvedElement], placedCrops: [UnitRect]) -> SlideMetrics {
         let n = 40
         var hit = 0
         for iy in 0..<n { for ix in 0..<n {
             let x = (Double(ix) + 0.5) / Double(n), y = (Double(iy) + 0.5) / Double(n)
             if elements.contains(where: { x >= $0.frame.x && x < $0.frame.x + $0.frame.width && y >= $0.frame.y && y < $0.frame.y + $0.frame.height }) { hit += 1 }
         }}
-        let loss = elements.map { 1 - ($0.crop.map { $0.width * $0.height } ?? 1) }.max() ?? 0
+        let loss = placedCrops.map { 1 - $0.width * $0.height }.max() ?? 0
         return SlideMetrics(coverage: Double(hit) / Double(n * n), heroShare: nil, maxCropLoss: loss)
     }
 
@@ -286,9 +290,10 @@ public enum TemplateVocabulary {
         abs(a.x - b.x) + abs(a.y - b.y) + abs(a.width - b.width) + abs(a.height - b.height)
     }
 
-    private static func storyTitle(plan: CarouselPlan, context: LayoutContext) -> String? {
-        if let idea = (plan.direction?.titleIdeas.first ?? plan.direction?.titleIdea)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !idea.isEmpty { return String(idea.prefix(40)) }
+    private static func storyTitle(plan: CarouselPlan, context: LayoutContext, cover: AssetID? = nil) -> String? {
+        if let direction = plan.direction, !(direction.titleIdeas.isEmpty && direction.titleIdea == nil && direction.moments.isEmpty) {
+            return TitleVoice.choose(direction, cover: cover ?? direction.coverAssetID)
+        }
         guard let hint = context.storyHint?.trimmingCharacters(in: .whitespacesAndNewlines),
               (3...28).contains(hint.count) else { return nil }
         return hint
@@ -298,7 +303,8 @@ public enum TemplateVocabulary {
     /// the title remains an editable document text element on both the template and primitive paths.
     static func addCoverTitleIfNeeded(to slides: inout [ResolvedSlide], plan: CarouselPlan, context: LayoutContext) {
         guard let first = slides.indices.first else { return }
-        guard let title = storyTitle(plan: plan, context: context) else { return }
+        guard let title = storyTitle(plan: plan, context: context,
+                                     cover: slides[first].elements.first { $0.kind == .photo }?.assetID) else { return }
         for index in slides.indices where index != first {
             slides[index].elements.removeAll { $0.kind == .text && $0.textRole == "title" }
         }

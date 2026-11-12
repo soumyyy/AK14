@@ -32,7 +32,8 @@ public struct DirectorInput: Sendable {
     public var shortlist: [CandidateCard]
     /// Given triage scores, returns the planning pool ordered by adjusted rank.
     public var selectPool: @Sendable ([AssetID: TriageScore]) -> [AssetID]
-    /// Every pool candidate is sent as an image: text-only candidates were never chosen in practice.
+    /// Maximum planner images; exact-set requests use every candidate so the model can inspect
+    /// the complete required selection.
     public var maxPlanningImages = 60
     /// Local evidence for the composer engine (triage, flags and sequence intents are filled in by the director).
     public var composition: CompositionContext
@@ -277,7 +278,7 @@ public struct ArtDirector: Sendable {
     private func plannerContent(_ input: DirectorInput, pool: [AssetID], cards: [AssetID: CandidateCard],
                                 triage: [AssetID: TriageScore]) -> [ContentPart] {
         let target = input.exactSet ? "The requested slide count is handled by grouping during composition; keep every candidate in the spine."
-            : input.requestedSlides.map { "Target exactly \($0) photos in the spine unless fewer strong photos exist." + " Directions: the owner wants about \($0) slides; the layout engine decides how many photos share a slide, so list moments with alternatives rather than a photo count." }
+            : input.requestedSlides.map { "The owner wants about \($0) slides. Treat that as a soft page-count target: choose photos for the story, and let the layout engine decide how many photos share each slide. List moments with ranked alternatives." }
                 ?? "Choose the length yourself: usually 8-12, fewer if the pool is weak."
         let constitution = stylePack.constitution ?? Self.defaultConstitution
         var content: [ContentPart] = [.text("""
@@ -297,7 +298,8 @@ public struct ArtDirector: Sendable {
         if let hint = input.storyHint {
             content.insert(.text("The owner describes this post as: \"\(hint)\". Treat it as the primary brief: what the post is about, who and what matters, and anything they want left out."), at: 0)
         }
-        for (i, id) in pool.enumerated() {
+        let imageIDs = input.exactSet ? Set(pool) : Set(pool.prefix(min(input.maxPlanningImages, PlannerExperiment.maxImages)))
+        for id in pool {
             guard let card = cards[id] else { continue }
             var line = "id \(id.rawValue): \(card.summary)"
             if let t = triage[id] {
@@ -307,7 +309,7 @@ public struct ArtDirector: Sendable {
             }
             if !card.localFlags.isEmpty { line += " | SAFETY \(card.localFlags.joined(separator: " ")) (never use as a cover)" }
             content.append(.text(line))
-            if i < min(input.maxPlanningImages, PlannerExperiment.maxImages), let jpeg = card.planningJPEG {
+            if imageIDs.contains(id), let jpeg = card.planningJPEG {
                 content.append(.image(jpeg: jpeg, assetID: id, detail: PlannerExperiment.detail))
             }
         }
@@ -355,7 +357,11 @@ public struct ArtDirector: Sendable {
             spine = response.spine
             if input.keepOrder { spine.orderedAssetIDs = out.pool; spine.sequenceIntent = out.pool.map { _ in response.spine.sequenceIntent.first ?? .build } }
         } else {
-            let n = input.exactSet ? out.pool.count : min(input.requestedSlides ?? 10, out.pool.count)
+            // The composer groups these photos into pages. A six-page target must not
+            // discard otherwise useful fallback candidates before it gets that chance.
+            let modern = response?.directions.contains { !$0.moments.isEmpty } == true
+            let fallbackCount = modern ? max(10, input.requestedSlides ?? 10) : (input.requestedSlides ?? 10)
+            let n = input.exactSet ? out.pool.count : min(fallbackCount, out.pool.count)
             let ids = input.exactSet && input.keepOrder ? Array(out.pool.prefix(n)) : Array(out.pool.prefix(n)).sorted {
                 (cards[$0]?.capturedAt ?? .distantFuture, $0) < (cards[$1]?.capturedAt ?? .distantFuture, $1)
             }
