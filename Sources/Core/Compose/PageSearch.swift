@@ -84,6 +84,11 @@ public enum PageSearch {
     /// so pairing waits for planner event tags.
     public static let sharedFamilies: Set<String> = ["layouts", "house"]
 
+    /// Every slide edge to edge; a wide photo runs across two or three slides. The owner judged
+    /// hand-made carousels built this way better than every card-on-paper option (proto-1,
+    /// 2026-11-12), so it is ranked first, takes no shared card pages, and any option may use it.
+    public static let edgeFamily = "edge"
+
     /// Ranks fitting families with a cover-capable single page first; returns at most four.
     public static func candidateFamilies(_ pages: [DesignedSet], photos: [AssetID], context: CompositionContext,
                                          limit: Int = 4) -> [String] {
@@ -100,6 +105,7 @@ public enum PageSearch {
         }
         let fitting = ranked.filter { !sharedFamilies.contains($0.family) && $0.count > 0 }
         let sorted = fitting.sorted {
+            if ($0.family == edgeFamily) != ($1.family == edgeFamily) { return $0.family == edgeFamily }
             if $0.cover != $1.cover { return $0.cover }
             return $0.count != $1.count ? $0.count > $1.count : $0.family < $1.family
         }
@@ -128,7 +134,8 @@ public enum PageSearch {
         let photos = moments.flatMap(\.photos)
         guard let firstPhoto = photos.first else { return [] }
         let pages = all.filter {
-            $0.aspect == context.aspect && ($0.familyID == family || sharedFamilies.contains($0.familyID))
+            $0.aspect == context.aspect
+                && ($0.familyID == family || (family != edgeFamily && sharedFamilies.contains($0.familyID)))
                 && !$0.expandedSlots.isEmpty && $0.slideCount > 0
         }.sorted { $0.id < $1.id }
         let byID = Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -361,7 +368,8 @@ public enum PageSearch {
             let scoredPages = fitting.compactMap { page -> (page: DesignedSet, score: Double)? in
                 let fits = candidates(for: page)
                 guard let best = fits.map({ -$0.fit.cost / Double(max(1, $0.photos.count)) }).max() else { return nil }
-                let repeated = state.steps.contains { $0.geometry == geometry[page.id] } ? 1.0 : 0.0
+                // Edge pages repeat one geometry by design: the photos carry the rhythm.
+                let repeated = page.familyID != edgeFamily && state.steps.contains { $0.geometry == geometry[page.id] } ? 1.0 : 0.0
                 return (page, best - repeated)
             }.sorted {
                 $0.score == $1.score ? $0.page.id < $1.page.id : $0.score > $1.score
@@ -376,9 +384,9 @@ public enum PageSearch {
             for page in ranked {
                 let candidates = candidates(for: page)
                 guard !candidates.isEmpty else { continue }
-                let repeated = state.steps.contains { $0.geometry == geometry[page.id] }
+                let repeated = page.familyID != edgeFamily && state.steps.contains { $0.geometry == geometry[page.id] }
                 let previous = state.steps.suffix(2)
-                let monotonous = previous.count == 2 && (previous.allSatisfy { $0.role == (page.pageRole ?? "grid") }
+                let monotonous = page.familyID != edgeFamily && previous.count == 2 && (previous.allSatisfy { $0.role == (page.pageRole ?? "grid") }
                     || previous.allSatisfy { $0.geometry == geometry[page.id] })
                 for candidate in candidates {
                     let ids = candidate.photos, fit = candidate.fit
@@ -662,7 +670,11 @@ public enum PageSearch {
         var plan = initial
         var titlePlaced = false, captions = 0
         for step in state.steps {
-            guard let pageID = step.pageID, let page = pages[pageID] else {
+            var placed = step.placed
+            let found = step.pageID.flatMap { pages[$0] }
+            let band = found == nil ? edgeBand(step.photos[0], pages: pages, context: context) : nil
+            if band != nil { placed = [.init(slotIndex: 0, assetID: step.photos[0], crop: UnitRect(x: 0, y: 0, width: 1, height: 1))] }
+            guard let page = found ?? band else {
                 var card = SlidePlan(primitive: .hero, mood: "", density: "quiet",
                                      photos: [.plain(step.photos[0])], decorations: [], stamps: [])
                 var history: [String] = [], rng = SeededRandom(seed: context.seed)
@@ -677,7 +689,7 @@ public enum PageSearch {
                 titlePlaced = true
                 continue
             }
-            var rendered = TemplateVocabulary.render(page: page, placed: step.placed, plan: plan, start: plan.slides.count,
+            var rendered = TemplateVocabulary.render(page: page, placed: placed, plan: plan, start: plan.slides.count,
                                                       context: context, titlePlaced: &titlePlaced, captionCount: &captions)
             if plan.slides.isEmpty {
                 TemplateVocabulary.addCoverTitleIfNeeded(to: &rendered, plan: plan, context: context)
@@ -688,7 +700,7 @@ public enum PageSearch {
                 let readingOrder = SlotAssignment.readingOrder(page)
                 let ordered = context.keepOrder ? step.placed.sorted {
                     readingOrder.firstIndex(of: $0.slotIndex)! < readingOrder.firstIndex(of: $1.slotIndex)!
-                } : step.placed
+                } : placed
                 let onSlide = ordered.filter {
                     let frame = slots[$0.slotIndex].frame
                     return Int(floor(frame.x + frame.width / 2)) == offset
@@ -707,12 +719,28 @@ public enum PageSearch {
                 }
                 let primitive: Primitive = photos.count <= 1 ? .hero : photos.count == 2 ? .asymmetricPair : .overlapCluster
                 let placement = SlidePlacement(catalogueVersion: DesignedSet.schemaVersion, pageID: page.id,
-                                               runOffset: offset, runLength: page.slideCount, placed: step.placed, slide: resolved)
+                                               runOffset: offset, runLength: page.slideCount, placed: placed, slide: resolved)
                 plan.slides.append(SlidePlan(primitive: primitive, mood: "", density: "balanced", photos: photos,
                                              decorations: [], stamps: [], placement: placement))
             }
         }
         Look.finish(&plan, context: context)
         return plan
+    }
+
+    /// In an edge-to-edge option, a wide photo that can neither fill a slide nor cross a seam
+    /// (a group standing shoulder to shoulder) runs the full width of its slide, whole.
+    private static func edgeBand(_ id: AssetID, pages: [String: DesignedSet], context: LayoutContext) -> DesignedSet? {
+        guard let edge = pages.values.first(where: { $0.familyID == edgeFamily && $0.slideCount == 1 }),
+              let record = context.photos[id], record.pixelHeight > 0 else { return nil }
+        let photoAspect = Double(record.pixelWidth) / Double(record.pixelHeight)
+        let slideAspect = edge.expandedSlots.first.map { $0.aspect } ?? 0.8
+        guard photoAspect > slideAspect + 0.05 else { return nil }
+        let height = slideAspect / photoAspect
+        return DesignedSet(id: "ak14-edge-band", sourceRef: edge.sourceRef, aspect: edge.aspect, slideCount: 1,
+                           background: edge.background,
+                           slots: [.init(frame: UnitRect(x: 0, y: (1 - height) / 2, width: 1, height: height),
+                                         aspect: photoAspect, z: 0, crossesSeam: false, roleHint: "hero")],
+                           texts: [], family: edgeFamily, pageIndex: 0, pageRole: "statement", coverCapable: true)
     }
 }

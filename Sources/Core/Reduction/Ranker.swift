@@ -9,10 +9,20 @@ public struct TriageScore: Codable, Sendable, Equatable {
     public var confidence: String
     /// How the people in the frame come out: none | good | ok | poor. Nil on runs triaged before it existed.
     public var people: String?
+    /// How good the frame looks edge to edge (light, atmosphere, composition), whatever the brief.
+    /// Nil on runs triaged before triage v7.
+    public var visualValue: Int?
+    /// False when the owner's brief describes something else. Nil with no brief or before triage v7.
+    public var onBrief: Bool?
     public init(emotionalValue: Int, imperfection: String, safety: [String], tags: [String], confidence: String,
-                people: String? = nil) {
+                people: String? = nil, visualValue: Int? = nil, onBrief: Bool? = nil) {
         self.emotionalValue = emotionalValue; self.imperfection = imperfection; self.safety = safety
         self.tags = tags; self.confidence = confidence; self.people = people
+        self.visualValue = visualValue; self.onBrief = onBrief
+    }
+    /// A frame earns its place by the moment it holds or by how it looks; off the brief, only the moment counts.
+    public var strength: Int {
+        onBrief == false ? emotionalValue : max(emotionalValue, visualValue ?? emotionalValue)
     }
     /// Someone prominent would not thank you for posting this frame.
     public var peopleComeOutBadly: Bool { people == "poor" }
@@ -102,7 +112,7 @@ public enum CandidateRanker {
         ranked.map { r in
             var r = r
             guard let t = triage[r.assetID] else { return r }
-            let emotion = Double(min(5, max(0, t.emotionalValue)))
+            let emotion = Double(min(5, max(0, t.strength)))
             let imperfection = t.imperfection == "useful" ? 0.05 : t.imperfection == "accident" ? -0.20 : 0
             let characterTags: Set<String> = ["candid", "characterful", "gesture", "portrait", "personality"]
             let hasCharacterTag = !characterTags.isDisjoint(with: Set(t.tags.map { $0.lowercased() }))
@@ -122,7 +132,7 @@ public enum CandidateRanker {
     /// keep candid frames eligible; local junk rejection remains authoritative upstream.
     public static func isWeakTriageCandidate(_ candidate: RankedCandidate) -> Bool {
         if candidate.triage?.peopleComeOutBadly == true { return true }
-        guard let triage = candidate.triage, triage.emotionalValue <= 1 else { return false }
+        guard let triage = candidate.triage, triage.strength <= 1 else { return false }
         if triage.imperfection == "useful" { return false }
         let cues: Set<String> = ["candid", "characterful", "gesture", "portrait", "personality"]
         return cues.isDisjoint(with: Set(triage.tags.map { $0.lowercased() }))

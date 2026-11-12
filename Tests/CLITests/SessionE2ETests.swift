@@ -307,6 +307,8 @@ struct SessionE2ETests {
         var options = RunOptions(folder: folder, runsDirectory: tmp.url.appending(path: "runs"),
                                  cacheDirectory: tmp.url.appending(path: "cache"), consent: true)
         options.exact = exactSet; options.keepOrder = keepOrder
+        // A slide limit under the photo count keeps grouped authored pages (edge to edge is one per slide).
+        options.slides = 6
         let model = FakeModel(); model.directions = 1
         let store = try await RunPipeline.live(options: options, client: ResponsesClient(transport: model, sleep: { _ in }), log: { _ in }).run(options)
         let session = try RunSession(runDirectory: store.root)

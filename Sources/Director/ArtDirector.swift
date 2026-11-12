@@ -102,43 +102,16 @@ public struct ArtDirector: Sendable {
 
         // 3. Planning with bounded repair / retry
         log("Art-directing the post… planning from \(out.pool.count) candidates")
-        var response: PlannerResponse?
-        var issues: [ValidationIssue] = []
-        let content = plannerContent(input, pool: out.pool, cards: cards, triage: out.triage)
-        let schema = Schemas.planner(ids: out.pool)
-        let prompt = load("planner.system", &out)
-
-        let requested = input.requestedSlides
-        func consider(_ text: String) {
-            let (r, i) = decode(text, pool: out.pool, flagged: flagged, requested: requested, exactSet: input.exactSet, keepOrder: input.keepOrder)
-            if let r, response.map({ Self.quality(r, i) > Self.quality($0, issues) }) ?? true { (response, issues) = (r, i) }
-        }
-        if let prompt {
-            let first = await call("planner", prompt, content, schema, reasoning: PlannerExperiment.reasoning, &out)
-            if let first {
-                consider(first)
-                if response == nil { issues = decode(first, pool: out.pool, flagged: flagged, requested: requested, exactSet: input.exactSet, keepOrder: input.keepOrder).1 }
-                if !issues.isEmpty, let repair = load("repair.system", &out) {
-                    let repairContent: [ContentPart] = [
-                        .text("Candidate ids: \(out.pool.map(\.rawValue).joined(separator: ", "))"),
-                        .text("Validation errors:\n" + issues.map { "- \($0)" }.joined(separator: "\n")),
-                        .text("Original JSON:\n" + first),
-                    ]
-                    if let fixed = await call("repair", repair, repairContent, schema, reasoning: "low", &out) { consider(fixed) }
-                }
-            }
-            if response == nil || !issues.isEmpty {
-                var retryContent = content
-                if !issues.isEmpty {
-                    retryContent.append(.text("Your previous attempt was invalid: " + issues.prefix(12).map(\.description).joined(separator: "; ")))
-                }
-                if let retry = await call("retry", prompt, retryContent, schema, reasoning: PlannerExperiment.reasoning, &out) { consider(retry) }
-            }
-        }
-        if !issues.isEmpty { out.warnings.append("planner issues after repair/retry: " + issues.prefix(8).map(\.description).joined(separator: "; ")) }
+        let (response, issues) = await plan(input, pool: out.pool, triage: out.triage, cards: cards, flagged: flagged, &out)
 
         // 4. Assemble: keep the valid spine and directions, deterministic fallback spine otherwise
-        let directions = assemble(response, issues: issues, input: input, cards: cards, flagged: flagged, &out)
+        var directions = assemble(response, issues: issues, input: input, cards: cards, flagged: flagged, &out)
+
+        // 4b. A brief the roll can barely support gets a second story: the strongest one the roll
+        // holds, planned without the brief and shown as c2 beside it.
+        if let strongest = await strongestStory(input, cards: cards, flagged: flagged, &out) {
+            directions.insert(strongest, at: min(1, directions.count))
+        }
 
         // 5. Compose every direction (and the baseline) locally: no further model calls.
         if let spine = out.spine {
@@ -155,6 +128,88 @@ public struct ArtDirector: Sendable {
             if input.judgeEnabled { await judge(directions: directions, input: input, context: context, out: &out) }
         }
         return out
+    }
+
+    /// A brief is thin when its photos that look good edge to edge (visual 4+, people not coming
+    /// out badly) number fewer than `thinBrief` or a third of those elsewhere in the roll, and
+    /// the rest of the roll has at least `strongRoll`.
+    /// "The wedding day." had 19 wedding photos, one of them visual 4, in a roll with 38 strong
+    /// frames of the misty hills (2026-11-12); counting moments as well called it 14 strong.
+    static let thinBrief = 3
+    static let strongRoll = 6
+
+    /// The strongest story in the roll, planned without the owner's brief, when the brief is thin.
+    private func strongestStory(_ input: DirectorInput, cards: [AssetID: CandidateCard], flagged: Set<AssetID>,
+                                _ out: inout DirectorOutput) async -> Direction? {
+        guard let brief = input.storyHint, !input.exactSet, !input.keepOrder,
+              out.triage.values.contains(where: { $0.onBrief != nil }) else { return nil }
+        func looksGood(_ score: TriageScore) -> Bool { !score.peopleComeOutBadly && (score.visualValue ?? 0) >= 4 }
+        let strong = out.triage.values.filter { $0.onBrief == true && looksGood($0) }.count
+        let elsewhere = out.triage.values.filter { $0.onBrief == false && looksGood($0) }.count
+        // Relative, because the counts swing between runs (1 then 10 wedding frames at visual 4+).
+        guard elsewhere >= Self.strongRoll, strong < max(Self.thinBrief, elsewhere / 3) else { return nil }
+        // Rank the whole roll as if there were no brief: a frame is as strong as its moment or its look.
+        let open = out.triage.mapValues { score -> TriageScore in
+            var score = score
+            score.emotionalValue = max(score.emotionalValue, score.visualValue ?? 0)
+            score.onBrief = nil
+            return score
+        }
+        var unbriefed = input
+        unbriefed.storyHint = nil
+        let pool = input.selectPool(open)
+        log("The brief has \(strong) photos that look good; the rest of the roll has \(elsewhere). Also planning the roll's strongest story")
+        let note = "The owner asked for \"\(brief)\", but only \(strong) of its photos look good full screen, against \(elsewhere) elsewhere in the roll. Plan the strongest story this roll can tell instead: one place or stretch of time whose photos share light and mood. It is shown beside the owner's brief as an alternative."
+        let (response, issues) = await plan(unbriefed, pool: pool, triage: open, cards: cards, flagged: flagged,
+                                            note: note, stage: "strongest", &out)
+        let broken = Set(issues.compactMap(\.direction))
+        guard let response, var direction = response.directions.enumerated()
+            .first(where: { !broken.contains($0.offset) })?.element else {
+            out.warnings.append("brief is thin (\(strong) good-looking photos, \(elsewhere) elsewhere); no strongest-story plan was usable")
+            return nil
+        }
+        direction.brief = "Strongest story in the roll (the brief had \(strong) good-looking photos): " + direction.brief
+        out.warnings.append("brief is thin (\(strong) good-looking photos, \(elsewhere) elsewhere); c2 is the roll's strongest story")
+        return direction
+    }
+
+    /// One planner call with bounded repair and retry.
+    private func plan(_ input: DirectorInput, pool: [AssetID], triage: [AssetID: TriageScore],
+                      cards: [AssetID: CandidateCard], flagged: Set<AssetID>, note: String? = nil,
+                      stage: String = "planner", _ out: inout DirectorOutput) async -> (PlannerResponse?, [ValidationIssue]) {
+        var response: PlannerResponse?
+        var issues: [ValidationIssue] = []
+        var content = plannerContent(input, pool: pool, cards: cards, triage: triage)
+        if let note { content.insert(.text(note), at: 0) }
+        let schema = Schemas.planner(ids: pool)
+        guard let prompt = load("planner.system", &out) else { return (nil, []) }
+        let requested = input.requestedSlides
+        func consider(_ text: String) {
+            let (r, i) = decode(text, pool: pool, flagged: flagged, requested: requested, exactSet: input.exactSet, keepOrder: input.keepOrder)
+            if let r, response.map({ Self.quality(r, i) > Self.quality($0, issues) }) ?? true { (response, issues) = (r, i) }
+        }
+        let first = await call(stage, prompt, content, schema, reasoning: PlannerExperiment.reasoning, &out)
+        if let first {
+            consider(first)
+            if response == nil { issues = decode(first, pool: pool, flagged: flagged, requested: requested, exactSet: input.exactSet, keepOrder: input.keepOrder).1 }
+            if !issues.isEmpty, let repair = load("repair.system", &out) {
+                let repairContent: [ContentPart] = [
+                    .text("Candidate ids: \(pool.map(\.rawValue).joined(separator: ", "))"),
+                    .text("Validation errors:\n" + issues.map { "- \($0)" }.joined(separator: "\n")),
+                    .text("Original JSON:\n" + first),
+                ]
+                if let fixed = await call("repair", repair, repairContent, schema, reasoning: "low", &out) { consider(fixed) }
+            }
+        }
+        if response == nil || !issues.isEmpty {
+            var retryContent = content
+            if !issues.isEmpty {
+                retryContent.append(.text("Your previous attempt was invalid: " + issues.prefix(12).map(\.description).joined(separator: "; ")))
+            }
+            if let retry = await call("retry", prompt, retryContent, schema, reasoning: PlannerExperiment.reasoning, &out) { consider(retry) }
+        }
+        if !issues.isEmpty { out.warnings.append("\(stage) issues after repair/retry: " + issues.prefix(8).map(\.description).joined(separator: "; ")) }
+        return (response, issues)
     }
 
     private func judge(directions: [Direction], input: DirectorInput, context: CompositionContext, out: inout DirectorOutput) async {
@@ -251,8 +306,9 @@ public struct ArtDirector: Sendable {
         guard let prompt = load("triage.system", &out) else { return [:] }
         var result: [AssetID: TriageScore] = [:]
         var pending = input.shortlist.filter { $0.triageJPEG != nil }
-        // One call holds at most this many photos, so a long list is answered in full.
-        let batchSize = 100
+        // One call holds at most this many photos, so a long list is answered in full. Triage v7's
+        // two extra fields ran 100-photo replies past 5,000 tokens (2026-11-12).
+        let batchSize = 60
         for attempt in 0..<2 where !pending.isEmpty {
           let waiting = pending
           for start in stride(from: 0, to: waiting.count, by: batchSize) {
@@ -273,7 +329,8 @@ public struct ArtDirector: Sendable {
             for item in items where pending.contains(where: { $0.assetID == item.id }) {
                 result[item.id] = TriageScore(emotionalValue: item.emotionalValue, imperfection: item.imperfection,
                                               safety: item.safety, tags: item.tags, confidence: item.confidence,
-                                              people: item.people)
+                                              people: item.people, visualValue: item.visualValue,
+                                              onBrief: input.storyHint == nil ? nil : item.onBrief)
             }
           }
           pending = pending.filter { result[$0.assetID] == nil }
@@ -286,7 +343,7 @@ public struct ArtDirector: Sendable {
                                 triage: [AssetID: TriageScore]) -> [ContentPart] {
         let target = input.exactSet ? "The requested slide count is handled by grouping during composition; keep every candidate in the spine."
             : input.requestedSlides.map { "The owner wants about \($0) slides. Treat that as a soft page-count target: choose photos for the story, and let the layout engine decide how many photos share each slide. List moments with ranked alternatives." }
-                ?? "Choose the length yourself: usually 8-12, fewer if the pool is weak."
+                ?? "Choose the length yourself: usually 6-10, fewer if the pool is weak."
         let constitution = stylePack.constitution ?? Self.defaultConstitution
         var content: [ContentPart] = [.text("""
         Event: \(input.storyLabel) (\(input.dateSpan)). \(pool.count) candidates, listed best-first by a local ranking (which is only a hint).
@@ -310,7 +367,10 @@ public struct ArtDirector: Sendable {
             guard let card = cards[id] else { continue }
             var line = "id \(id.rawValue): \(card.summary)"
             if let t = triage[id] {
-                line += " | emotional \(t.emotionalValue)/5, imperfection \(t.imperfection)"
+                line += " | emotional \(t.emotionalValue)/5"
+                if let visual = t.visualValue { line += ", visual \(visual)/5" }
+                if t.onBrief == false { line += ", off-brief" }
+                line += ", imperfection \(t.imperfection)"
                 if !t.tags.isEmpty { line += ", tags \(t.tags.joined(separator: " "))" }
                 if let people = t.people, people != "none" { line += ", people \(people)" }
                 if !t.safety.isEmpty { line += ", SAFETY \(t.safety.joined(separator: " "))" }
@@ -443,8 +503,9 @@ public struct ArtDirector: Sendable {
     /// an accidental default of 16k tokens from extending a constrained JSON call.
     private static func maxOutputTokens(for stage: String) -> Int {
         switch stage {
-        case "triage", "triage-repair", "repair": return 5_000
-        case "planner", "retry": return 8_000
+        case "triage", "triage-repair": return 8_000
+        case "repair": return 5_000
+        case "planner", "strongest", "retry": return 8_000
         default: return 8_000
         }
     }
@@ -488,6 +549,8 @@ private struct TriageEnvelope: Decodable {
         let tags: [String]
         let confidence: String
         let people: String?
+        let visualValue: Int?
+        let onBrief: Bool?
     }
     let results: [Item]
 }

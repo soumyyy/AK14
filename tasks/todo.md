@@ -480,3 +480,24 @@ type voice, a real cover, no mixed-event slides.
 
 - Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
 - c14: lobby photo gone, no detail bridged, contract clean. Not rated.
+
+## Edge-to-edge carousels and the roll's strongest story (2026-11-12)
+
+The owner judged the hand-made tests (`.ak14-cache/taste/proto-1`) a real step up on every engine
+output so far. Research rules: full-bleed 4:5, one grade, wide photos across slides with no face on
+a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-10 slides, no text.
+
+- [x] 1. Edge family: full-bleed single page and 2-/3-slide bridges (4:5, 3:4); edge options use no
+      shared card pages; every designed option may use it. Verify by recomposing c14 (no API cost).
+- [x] 2. Triage v7: `mood` 0-5 (light, atmosphere, would hold as a full-frame print; independent of
+      the brief) and `onBrief`. Ranker and planner notes use mood.
+- [x] 3. Planner v14: research rules (cover, closer, scale rhythm, shared mood, 6-10, one per scene).
+- [x] 4. Thin brief: fewer than 6 strong on-brief photos -> one option is the roll's strongest story,
+      planned without the brief, and the run says so.
+- [x] 5. Real runs: "The wedding day." and no brief on IMG; sheets beside proto-1; rate page.
+
+### Review
+
+- Suite 211 of 211 (timing guard passes alone); iOS device build succeeded.
+- c18 wedding brief: brief judged thin (0 good-looking wedding frames, 50 elsewhere); c2 "Tea hills".
+- c16 no brief: misty hills edge to edge. Neither rated yet.

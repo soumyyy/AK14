@@ -1,0 +1,26 @@
+[
+  {
+    "runID": "20261112-140535-0e3d06",
+    "option": "c1",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [
+      "dead-space"
+    ],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T15:42:52Z",
+    "criticCost": 0.2931206572055816
+  },
+  {
+    "runID": "20261112-140535-0e3d06",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": "First pictures isnt flattering for anyone.",
+    "rater": "owner",
+    "decidedAt": "2026-11-12T15:43:04Z",
+    "criticCost": 0.29312065720558156
+  }
+]

@@ -428,7 +428,9 @@ struct ComposerE2ETests {
             pages.first { $0.id == id }?.familyID
         }).subtracting(PageSearch.sharedFamilies) }
         #expect(families.allSatisfy { $0.count == 1 })
-        #expect(Set(families).count == options.count)
+        // Every option may be edge to edge; any other family is used by one option only.
+        let other = families.filter { $0 != [PageSearch.edgeFamily] }
+        #expect(Set(other).count == other.count)
         #expect(Set(set.plans.compactMap(\.coverAssetID)).count == set.plans.count)
         #expect(set.plans.contains { $0.isBaseline })
         #expect(set.plans == ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: "r1").plans)
@@ -549,6 +551,8 @@ struct ComposerE2ETests {
         var options = RunOptions(folder: folder, runsDirectory: tmp.url.appending(path: "runs"),
                                  cacheDirectory: tmp.url.appending(path: "cache"), consent: true)
         options.exact = true; options.keepOrder = true; options.aspect = .portrait4x5
+        // A slide limit under the photo count keeps grouped authored pages (edge to edge is one per slide).
+        options.slides = 5
         let store = try await RunPipeline.live(options: options, client: ResponsesClient(transport: FakeModel(), sleep: { _ in }), log: { _ in }).run(options)
         let expected = try store.read(IngestResult.self, from: "input-index.json").photos
             .sorted { $0.sourceRelativePaths[0] < $1.sourceRelativePaths[0] }.map(\.assetID)

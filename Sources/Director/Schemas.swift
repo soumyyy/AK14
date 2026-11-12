@@ -17,6 +17,8 @@ enum Schemas {
         .obj([("results", .arr(.obj([
             ("id", .str(ids.map(\.rawValue))),
             ("emotionalValue", .integer(0, 5)),
+            ("visualValue", .integer(0, 5)),
+            ("onBrief", .object([("type", .string("boolean"))])),
             ("imperfection", .str(["useful", "neutral", "accident"])),
             ("safety", .arr(.str(["blink", "unflattering", "awkwardCrop", "sensitive"]))),
             ("people", .str(["none", "good", "ok", "poor"])),

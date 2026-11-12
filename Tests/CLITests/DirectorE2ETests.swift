@@ -323,7 +323,7 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     let tmp = try TempDirectory(); defer { tmp.remove() }
     let model = FakeModel()
     _ = try await directorRun(tmp, folder: try directorSceneFolder(tmp), model: model)
-    #expect(model.maxOutputTokens["triage"] == 5_000)
+    #expect(model.maxOutputTokens["triage"] == 8_000)
     #expect(model.maxOutputTokens["planner"] == 8_000)
 }
 

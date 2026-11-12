@@ -261,7 +261,9 @@ private func run(_ tmp: TempDirectory, folder: URL) async throws -> RunStore {
             let templated = variant.hasPrefix("template.")
             if let placement = plan.slides[i].placement {
                 #expect(s.variant == placement.slide?.variant)
-                #expect(placement.placed.allSatisfy { $0.crop.width * $0.crop.height >= SlotAssignment.cropFloor })
+                // An edge-to-edge slide may crop a wide plate or view harder.
+                let floor = placement.pageID.hasPrefix("ak14-edge") ? SlotAssignment.edgeCropFloor : SlotAssignment.cropFloor
+                #expect(placement.placed.allSatisfy { $0.crop.width * $0.crop.height >= floor })
             }
             if !templated && (s.primitive == .asymmetricPair || s.primitive == .inset) {
                 #expect((m.heroShare ?? 0) >= 1.5, "\(concept) slide \(i + 1): hero only \(m.heroShare ?? 0)× the support")

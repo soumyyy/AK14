@@ -155,7 +155,9 @@ private func evalRun(_ tmp: TempDirectory, folder: URL, aspect: CarouselAspect? 
                 for element in slide.elements where element.kind == .photo {
                     // A photo bridged across the seam shows its share on each slide; judge its placed crop.
                     let crop = try #require(plan.slides[index].placement?.placed.first { $0.assetID == element.assetID }?.crop ?? element.crop)
-                    #expect(crop.width * crop.height >= SlotAssignment.cropFloor)
+                    // An edge-to-edge slide may crop a wide plate or view harder.
+                    let edge = plan.slides[index].placement?.pageID.hasPrefix("ak14-edge") == true
+                    #expect(crop.width * crop.height >= (edge ? SlotAssignment.edgeCropFloor : SlotAssignment.cropFloor))
                     #expect(CropPlanner.facesFit(element.assetID.flatMap { features[$0] }, crop: crop))
                     #expect(element.frame.x >= 0 && element.frame.y >= 0)
                     #expect(element.frame.x + element.frame.width <= 1.000001 && element.frame.y + element.frame.height <= 1.000001)

@@ -54,3 +54,9 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 
 - Vision's horizon request reported confidence 1.0 on a foggy hillside and the "levelled" result tilted the trees.
 - Rule: for any automatic photo edit, render before/after pairs on real photos and read them before wiring the edit into the pipeline. Gate on evidence the detector does not supply itself.
+
+## 2026-11-12: rules from complaints make an option inoffensive, not impressive
+
+- After 54 ratings the owner said none of the outputs had been impressive. Each "no" had become a rule that removed the thing complained about; nothing pushed toward what a good post looks like.
+- Rule: before adding another rule, render a hand-made ceiling from the same roll (`.ak14-cache/taste/proto-1`). If the hand-made version beats the engine, the gap is in what the engine aims for (photo choice, layout), not in a missing ban.
+- Rule: check the brief against the roll. "The wedding day" had about 8 snapshots in a 458-photo roll whose strong material was the misty hills; no layout fixes a thin pool.

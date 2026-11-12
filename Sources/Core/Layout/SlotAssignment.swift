@@ -2,6 +2,7 @@ import Foundation
 
 public enum SlotAssignment {
     public static let cropFloor = 0.65
+    public static let edgeCropFloor = 0.55
     public struct Placed: Codable, Sendable, Equatable {
         public var slotIndex: Int
         public var assetID: AssetID
@@ -36,7 +37,14 @@ public enum SlotAssignment {
         let f = features[id]
         let crop = CropPlanner.cover(imageAspect: imageAspect, boxAspect: boxAspect(slot, page: page), features: f)
         let kept = crop.width * crop.height
-        guard kept >= cropFloor, CropPlanner.facesFit(f, crop: crop),
+        // An edge-to-edge slide may crop a wide photo harder (a 4:3 frame keeps 60% at 4:5) when
+        // every face survives: a plate or a view reads better filling one
+        // slide than bridged across two or floated on a card.
+        let fullSlide = page.familyID == PageSearch.edgeFamily && slot.frame.width <= 1.01
+        // A wide plate or view keeps its centre; with people, the main subject must survive whole.
+        let subjectKept = (f?.faces.isEmpty ?? true) || CropPlanner.salientRetention(f, crop: crop) >= 0.85
+        let floor = fullSlide && subjectKept ? edgeCropFloor : cropFloor
+        guard kept >= floor, CropPlanner.facesFit(f, crop: crop),
               !TemplateVocabulary.subjectCrossesSeam(features: f, crop: crop, slot: slot.frame) else { return (infeasible, crop) }
         var cost = 1 - kept
         // Relevant faces: the largest, plus every face at least 40% of its height.

@@ -102,13 +102,21 @@ public enum ComposerEngine {
                 func bestSearch(_ direction: Direction) -> PageSearch.Result? {
                     let families = PageSearch.candidateFamilies(pages, photos: direction.orderedAssetIDs, context: context)
                         .filter { !usedFamilies.contains($0) }
-                    let results = families.flatMap {
-                        PageSearch.top(direction, id: id, family: $0, pages: pages, context: context,
-                                       seed: seed, excludedCovers: usedCovers, limit: tasteCandidates)
-                    }.filter { result in
-                        // Keep-order fixes the opener; family diversity still applies.
-                        let coverIsDistinct = context.keepOrder || (result.plan.coverAssetID.map { !usedCovers.contains($0) } ?? false)
-                        return coverIsDistinct && (!context.keepOrder || result.plan.photoAssetIDs == direction.orderedAssetIDs)
+                    func search(_ families: [String]) -> [PageSearch.Result] {
+                        families.flatMap {
+                            PageSearch.top(direction, id: id, family: $0, pages: pages, context: context,
+                                           seed: seed, excludedCovers: usedCovers, limit: tasteCandidates)
+                        }.filter { result in
+                            // Keep-order fixes the opener; family diversity still applies.
+                            let coverIsDistinct = context.keepOrder || (result.plan.coverAssetID.map { !usedCovers.contains($0) } ?? false)
+                            return coverIsDistinct && (!context.keepOrder || result.plan.photoAssetIDs == direction.orderedAssetIDs)
+                        }
+                    }
+                    // Edge to edge is the designed look. The other families stand in only when it
+                    // cannot hold the story: one photo per slide over the owner's slide limit.
+                    var results = families.contains(PageSearch.edgeFamily) ? search([PageSearch.edgeFamily]) : []
+                    if !results.contains(where: { result in context.maxSlides.map { result.plan.slides.count <= $0 } ?? true }) {
+                        results = search(families.filter { $0 != PageSearch.edgeFamily })
                     }
                     // Rerank finished candidates by how they look, and by how much they repeat the
                     // photos of options already kept, so options are real alternatives.
@@ -152,7 +160,7 @@ public enum ComposerEngine {
                     continue
                 }
                 warnings += best.warnings
-                usedFamilies.insert(best.family)
+                if best.family != PageSearch.edgeFamily { usedFamilies.insert(best.family) }
                 if let cover = best.plan.coverAssetID { usedCovers.insert(cover) }
                 kept.append(best.plan)
             }

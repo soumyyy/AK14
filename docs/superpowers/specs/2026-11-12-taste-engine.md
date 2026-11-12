@@ -211,6 +211,33 @@ Rerun (c14): the lobby photo is marked "none", emotional 0, and is not used; no 
 bridged; both options open on people (a selfie and a group by the water). The planner still uses
 the banana-leaf meal, the only food photo of the wedding, on one slide. Not rated.
 
+### Edge to edge and the roll's strongest story (c15-c18)
+
+c14 ratings (`docs/taste/owner-verdicts-2026-11-12-c14.json`): c1 almost (dead space), c2 no
+("first picture isn't flattering for anyone"). Instead of two more rules, a hand-made ceiling from
+the same roll (`.ak14-cache/taste/proto-1`: edge-to-edge 4:5 crops, wide views across two slides,
+one grade, photos chosen for shared light) was shown beside the engine. The owner: a real step up.
+They do not use Instagram, so the targets come from published carousel guides (research summary
+in the planner prompt): strongest frame first, quiet closer, varied distance, shared mood, one frame
+per scene, 6-10 photos, no text on photo slides.
+
+| Change | Where |
+|---|---|
+| `edge` family: full-bleed single page, 2- and 3-slide bridges (4:5, 3:4); no shared card pages; any option may use it; others only when one-per-slide breaks the owner's slide limit | `authored-pages.json`, `PageSearch.edgeFamily`, `ComposerEngine.bestSearch` |
+| Edge full page may keep 55% of a wide photo when every face survives (a plate fills one slide instead of bridging) | `SlotAssignment.edgeCropFloor` |
+| A wide group photo that can neither fill nor bridge runs the full width of its slide, whole | `PageSearch.edgeBand` |
+| Triage v7: `visualValue` (how the frame looks full screen, brief-independent) and `onBrief`; a frame's strength is the higher of moment and look | `triage.system.md`, `TriageScore.strength` |
+| Planner v14: how the post is shown, the research rules, directions differ by selection and cover | `planner.system.md` |
+| Thin brief: on-brief visual-4+ frames below 3 or a third of those elsewhere (with 6+ elsewhere) -> c2 is the roll's strongest story, planned without the brief | `ArtDirector.strongestStory` |
+| Triage batches of 60 with an 8,000-token cap (v7 replies overflowed 5,000 at 100 photos and lost 200 photos) | `ArtDirector.triage` |
+
+c18 ("The wedding day."): c1 wedding edge to edge (no lobby photo, no meal), c2 "Tea hills", the
+roll's strongest story, c3 a reordering of c1. No brief (c16): misty hills, two options with mostly
+the same photos. Not rated.
+
+Known gaps: wide group photos still sit on a band of paper; options under one brief share most
+photos; the cover title is still drawn on an edge cover.
+
 ## 12. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.

@@ -1,6 +1,6 @@
 {
  "version": 2,
- "frameInference": "AK14 authored pages. Slot aspect equals physical page-space geometry; no imported artwork. The house family is shared by every option.",
+ "frameInference": "AK14 authored pages. Slot aspect equals physical page-space geometry; no imported artwork. The house family is shared by every option. The edge family fills every slide edge to edge; a wide photo runs across two or three slides.",
  "sets": [
   {
    "id": "ak14-landscape-3",
@@ -539,6 +539,186 @@
      "role": "title"
     }
    ]
+  },
+  {
+   "id": "ak14-edge-full-45",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "4:5",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-full-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+     },
+     "aspect": 0.8,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-edge-bridge-45",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "4:5",
+   "slideCount": 2,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-bridge-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     },
+     "aspect": 1.6,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-edge-pano-45",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "4:5",
+   "slideCount": 3,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-pano-45",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     },
+     "aspect": 2.4,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-edge-full-34",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "3:4",
+   "slideCount": 1,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-full-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": true,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+     },
+     "aspect": 0.75,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": false,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-edge-bridge-34",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "3:4",
+   "slideCount": 2,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-bridge-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 2,
+      "height": 1
+     },
+     "aspect": 1.5,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
+  },
+  {
+   "id": "ak14-edge-pano-34",
+   "sourceRef": "ak14:edge-v1",
+   "aspect": "3:4",
+   "slideCount": 3,
+   "background": "#FFFFFF",
+   "family": "edge",
+   "sourceTemplate": "ak14-edge-pano-34",
+   "pageIndex": 0,
+   "pageRole": "statement",
+   "coverCapable": false,
+   "decorCoverage": 0,
+   "version": 2,
+   "slots": [
+    {
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     },
+     "aspect": 2.25,
+     "z": 0,
+     "rotation": 0,
+     "crossesSeam": true,
+     "roleHint": "hero"
+    }
+   ],
+   "texts": []
   }
  ]
 }
