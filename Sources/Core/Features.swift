@@ -55,6 +55,8 @@ public struct PhotoFeatures: Codable, Sendable, Equatable {
     /// Laplacian variance on a 256 px gray downsample, /1000, clamped 0...1. Low = blurry.
     public var sharpness: Double?
     public var color: ColorProfile?
+    /// Tilt of the horizon Vision found, in degrees; positive means the picture leans clockwise. Nil when none was found.
+    public var horizonDegrees: Double?
     /// Path relative to the cache root.
     public var featurePrintFile: String?
     /// FeatureName.rawValue -> error description. Empty means complete.

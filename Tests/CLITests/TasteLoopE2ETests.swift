@@ -113,7 +113,9 @@ import TestSupport
         let after = review.after.first { $0.option != CarouselPlan.baselineID }!.sheet
         let before = review.before.first { $0.option != CarouselPlan.baselineID }!.sheet
         #expect(!rest.contains(after.replacingOccurrences(of: "/", with: "\\/")) && !rest.contains(after))
-        #expect(rest.contains(before.replacingOccurrences(of: "/", with: "\\/")) || rest.contains(before))
+        // The unjudged before sheet is asked for only when the loop changed the option.
+        let changed = try Data(contentsOf: out.appending(path: before)) != Data(contentsOf: out.appending(path: after))
+        #expect((rest.contains(before.replacingOccurrences(of: "/", with: "\\/")) || rest.contains(before)) == changed)
 
         // Lone cards are matted in their photo's tone, and the rendered slide shows it at the edge.
         for option in designed {

@@ -410,3 +410,18 @@ type voice, a real cover, no mixed-event slides.
 - No stored or new run has dim photos, so the dark mat is exercised only by the E2E fixture.
 - Not verified: no owner rating of c7; nothing run on the phone.
 - Open: the owner's note on photo choice is addressed only in the planner prompt, unmeasured.
+
+## Developing photos (2026-11-12)
+
+- [x] Import the owner's c7 ratings (3 yes, 3 almost, 1 no of 7)
+- [x] Rate page asks once for an option the loop did not change
+- [x] Level tilted open horizons (`Develop`, analyzer vision-4, render step, editor slider)
+- [ ] Perspective correction
+- [ ] Photo choice: the owner twice said the selection could be nicer
+
+### Review
+
+- Suite: 210 of 211 on the full run before the test fix; the fixed taste test passes alone. The other failure is the load-only timing guard.
+- iOS device build succeeded. Nothing run on the phone; the Straighten slider is untested by hand.
+- Levelling qualifies on 3 of 412 photos; no composed option has used it yet.
+- vision-4 re-analyses every photo once (cache key changed).

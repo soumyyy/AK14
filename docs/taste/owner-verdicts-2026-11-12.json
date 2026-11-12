@@ -1,0 +1,156 @@
+[
+  {
+    "runID": "20261112-083927-3c0f61",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": "Selection of the last image is not nice. It is not aesthetic.",
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:05Z",
+    "criticCost": 0.0894944095611572
+  },
+  {
+    "runID": "20261112-083706-6f67db",
+    "option": "c2",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:23Z",
+    "criticCost": 0.12043149948120113
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c2",
+    "stage": "before",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:28Z",
+    "criticCost": 0.13638724565505977
+  },
+  {
+    "runID": "20261112-083706-6f67db",
+    "option": "c2",
+    "stage": "before",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:34Z",
+    "criticCost": 0.12043149948120113
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c3",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:38Z",
+    "criticCost": 0.13638724565505977
+  },
+  {
+    "runID": "20261112-083706-6f67db",
+    "option": "c1",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:44Z",
+    "criticCost": 0.12043149948120105
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:52Z",
+    "criticCost": 0.34694363329145644
+  },
+  {
+    "runID": "20261112-083706-6f67db",
+    "option": "c1",
+    "stage": "before",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:55:56Z",
+    "criticCost": 0.12043149948120105
+  },
+  {
+    "runID": "20261112-083927-3c0f61",
+    "option": "c1",
+    "stage": "before",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:01Z",
+    "criticCost": 0.0894944095611572
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c3",
+    "stage": "before",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:07Z",
+    "criticCost": 0.13638724565505977
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c1",
+    "stage": "before",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:15Z",
+    "criticCost": 0.34694363329145644
+  },
+  {
+    "runID": "20261112-083812-7f9591",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:28Z",
+    "criticCost": 0.13638724565505977
+  },
+  {
+    "runID": "20261112-083927-3c0f61",
+    "option": "c2",
+    "stage": "before",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:31Z",
+    "criticCost": 0.08949440956115712
+  },
+  {
+    "runID": "20261112-083927-3c0f61",
+    "option": "c1",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T08:56:36Z",
+    "criticCost": 0.0894944095611572
+  }
+]

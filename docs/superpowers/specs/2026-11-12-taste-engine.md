@@ -104,7 +104,33 @@ Blind A/B, 2026-11-12, stored original vs composer-6: the recomposition won 4 of
 (`docs/taste/owner-preferences-2026-11-12.json`). The loss was 6a3c0b c2, a mixed-occasion legacy
 plan. One note: "the selection of photos could be nicer" (6d87c2 c1).
 
-## 8. Not built
+## 8. Developing a photo
+
+What a person fixes before posting, and where each stands.
+
+| Fix | State |
+|---|---|
+| Camera orientation | Already applied when a photo is read (EXIF). |
+| Level a tilted horizon | Built. `Develop.straighten` turns the picture by the tilt Vision reports (0.8 to 4 degrees) and the renderer zooms just enough to hide the corners. Editable: a Straighten slider in the editor. |
+| Exposure, warmth, saturation | `CarouselGrade` pulls each photo toward the set's median. |
+| Perspective (leaning buildings) | Not built. Vision gives no vanishing points; it needs line detection and a manual control first. |
+
+Vision's horizon is not dependable. Checked by eye on six photos: it levelled two open cloud
+horizons correctly and "levelled" a foggy hillside so that the trees leaned. Its confidence is
+always 1.0. So levelling runs only on an open horizon: sky or sea at 0.8 confidence, no label for
+ground that can slope, and no face near the border. On the owner's folder that is 3 of 412
+analysed photos, out of 39 with a tilt in range. None of the 21 photos in the 2026-11-12 run
+qualified, so no owner has yet seen a levelled slide.
+
+## 9. Owner ratings of the planner v11 runs
+
+`docs/taste/owner-verdicts-2026-11-12.json`: of 7 options, 3 yes, 3 almost, 1 no. The page showed
+five of the options twice by mistake (before and after sheets were the same file). The two marks
+agreed on 2 of the 5 and differed by one or two steps on 3. A single yes/almost/no mark is that
+noisy; blind A/B pairs are the measure to trust. The rate page now asks once for an unchanged
+option. One note: the last image of 3c0f61 c2 "is not aesthetic".
+
+## 10. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.
 - In-app like or cut marks, and a side-by-side option view.

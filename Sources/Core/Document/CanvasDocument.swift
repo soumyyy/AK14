@@ -28,9 +28,22 @@ public struct DocumentSlice: Codable, Sendable, Equatable { public var x, y, wid
 public struct PhotoAdjustments: Codable, Sendable, Equatable {
     public var exposure: Double = 0, contrast: Double = 0, warmth: Double = 0, saturation: Double = 0
     public var grain: Double = 0, filmLook: Double = 0
-    public init(exposure: Double = 0, contrast: Double = 0, warmth: Double = 0, saturation: Double = 0, grain: Double = 0, filmLook: Double = 0) {
+    /// Degrees the picture is turned clockwise to level it; the renderer zooms just enough to hide the corners.
+    public var straighten: Double = 0
+    public init(exposure: Double = 0, contrast: Double = 0, warmth: Double = 0, saturation: Double = 0, grain: Double = 0, filmLook: Double = 0,
+                straighten: Double = 0) {
         self.exposure = exposure; self.contrast = contrast; self.warmth = warmth; self.saturation = saturation; self.grain = grain; self.filmLook = filmLook
+        self.straighten = straighten
     }
+    /// Every field is optional on disk, so documents saved before a field existed still open.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func value(_ key: CodingKeys) throws -> Double { try c.decodeIfPresent(Double.self, forKey: key) ?? 0 }
+        exposure = try value(.exposure); contrast = try value(.contrast); warmth = try value(.warmth)
+        saturation = try value(.saturation); grain = try value(.grain); filmLook = try value(.filmLook)
+        straighten = try value(.straighten)
+    }
+    public var isNeutral: Bool { self == PhotoAdjustments() }
 }
 public struct DocumentLayer: Codable, Sendable, Equatable {
     public enum Kind: String, Codable, Sendable { case photo, text, sticker, shape, texture, frame }

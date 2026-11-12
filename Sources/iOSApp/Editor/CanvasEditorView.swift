@@ -472,6 +472,7 @@ struct CanvasEditorView: View {
                         contrast: adjustBinding(\.contrast),
                         warmth: adjustBinding(\.warmth),
                         saturation: adjustBinding(\.saturation),
+                        straighten: adjustBinding(\.straighten),
                         onEditingChanged: sliderEditing(_:),
                         onReset: resetAdjustments,
                         onApplyAll: applyLookFromDraft
@@ -547,7 +548,7 @@ struct CanvasEditorView: View {
 
     private var adjustmentSignature: String {
         guard let draft = adjustDraft else { return "" }
-        return "\(draft.layerID)|\(draft.exposure)|\(draft.contrast)|\(draft.warmth)|\(draft.saturation)"
+        return "\(draft.layerID)|\(draft.exposure)|\(draft.contrast)|\(draft.warmth)|\(draft.saturation)|\(draft.straighten)"
     }
 
     private func adjustBinding(_ keyPath: WritableKeyPath<AdjustDraft, Double>) -> Binding<Double> {
@@ -575,7 +576,8 @@ struct CanvasEditorView: View {
             warmth: current.warmth,
             saturation: current.saturation,
             grain: current.grain,
-            filmLook: current.filmLook
+            filmLook: current.filmLook,
+            straighten: current.straighten
         )
     }
 
@@ -610,6 +612,7 @@ struct CanvasEditorView: View {
         draft.contrast = 0
         draft.warmth = 0
         draft.saturation = 0
+        draft.straighten = 0
         adjustDraft = draft
         commitAdjustmentsIfIdle()
     }
@@ -632,7 +635,8 @@ struct CanvasEditorView: View {
             warmth: draft.warmth,
             saturation: draft.saturation,
             grain: draft.grain,
-            filmLook: draft.filmLook
+            filmLook: draft.filmLook,
+            straighten: draft.straighten
         )
     }
 
@@ -726,6 +730,7 @@ private struct AdjustDraft {
     var saturation: Double
     var grain: Double
     var filmLook: Double
+    var straighten: Double
 }
 
 private struct PhotoAdjustPanel: View {
@@ -733,6 +738,7 @@ private struct PhotoAdjustPanel: View {
     @Binding var contrast: Double
     @Binding var warmth: Double
     @Binding var saturation: Double
+    @Binding var straighten: Double
     var onEditingChanged: (Bool) -> Void
     var onReset: () -> Void
     var onApplyAll: () -> Void
@@ -743,6 +749,7 @@ private struct PhotoAdjustPanel: View {
             LookSlider(title: "Contrast", value: $contrast, range: -0.5...0.5, span: 0.5, onEditingChanged: onEditingChanged)
             LookSlider(title: "Warmth", value: $warmth, range: -0.5...0.5, span: 0.5, onEditingChanged: onEditingChanged)
             LookSlider(title: "Saturation", value: $saturation, range: -0.6...0.6, span: 0.6, onEditingChanged: onEditingChanged)
+            LookSlider(title: "Straighten", value: $straighten, range: -6...6, span: 6, onEditingChanged: onEditingChanged)
             HStack(spacing: 8) {
                 Button("Reset", action: onReset)
                 Button("Apply to all photos", action: onApplyAll)

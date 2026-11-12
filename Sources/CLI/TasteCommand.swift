@@ -97,10 +97,19 @@ enum TasteCommand {
         let reviews = try JSONCoding.decoder.decode([RunReview].self, from: Data(contentsOf: directory.appending(path: "taste.json")))
         let verdicts = (try? loadVerdicts(directory)) ?? []
         var cards: [Card] = []
+        // An option the loop left untouched is asked once: showing the same sheet twice measures
+        // the rater's mood, not the work.
+        func unchanged(_ option: OptionReview, in after: [OptionReview]) -> Bool {
+            guard let other = after.first(where: { $0.option == option.option }),
+                  let a = try? Data(contentsOf: directory.appending(path: option.sheet)),
+                  let b = try? Data(contentsOf: directory.appending(path: other.sheet)) else { return false }
+            return a == b
+        }
         for (number, review) in reviews.enumerated() {
             for (stage, options) in [("before", review.before), ("after", review.after)] {
                 // Sheets this rater already judged are skipped, so a re-review asks only for new work.
                 for option in options where option.option != CarouselPlan.baselineID
+                    && !(stage == "before" && unchanged(option, in: review.after))
                     && !verdicts.contains(where: { $0.runID == review.runID && $0.option == option.option && $0.stage == stage && $0.rater == rater }) {
                     let others = verdicts.filter { $0.runID == review.runID && $0.option == option.option && $0.stage == stage && $0.rater != rater }
                         .map { v in "\(v.rater): \(v.rating)" + (v.tags.isEmpty ? "" : " (\(v.tags.joined(separator: ", ")))") + (v.note.map { ". \($0)" } ?? "") }

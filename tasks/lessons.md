@@ -44,3 +44,13 @@ nothing. Rules:
 ## A new page role must not reuse an existing role name (2026-11-12)
 Restricting `pageRole == "cover"` to the first slide silently changed every imported cover page
 and failed 20 tests. New behaviour gets a new role (`opener`).
+
+## 2026-11-12: a rating page must not show the same sheet twice
+
+- The c7 rate page listed before and after for options the loop had not changed. The owner rated five identical sheets twice and the marks differed on three.
+- Rule: before sending a page to the owner, check that every card is a different image. Treat one yes/almost/no mark as plus or minus a step; decide on blind A/B pairs.
+
+## 2026-11-12: look at a detector's output before trusting it
+
+- Vision's horizon request reported confidence 1.0 on a foggy hillside and the "levelled" result tilted the trees.
+- Rule: for any automatic photo edit, render before/after pairs on real photos and read them before wiring the edit into the pipeline. Gate on evidence the detector does not supply itself.

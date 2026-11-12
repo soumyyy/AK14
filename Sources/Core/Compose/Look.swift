@@ -54,7 +54,11 @@ public struct Look: Sendable, Equatable {
             for i in slide.elements.indices {
                 switch slide.elements[i].kind {
                 case .photo:
-                    if let id = slide.elements[i].assetID, let grade = grades[id] { slide.elements[i].adjustments = grade }
+                    guard let id = slide.elements[i].assetID else { break }
+                    var edit = grades[id] ?? slide.elements[i].adjustments ?? PhotoAdjustments()
+                    // A print that is already tilted on the page is not levelled as well.
+                    if slide.elements[i].rotationDegrees == 0 { edit.straighten = Develop.straighten(context.features[id]) }
+                    if !edit.isNeutral { slide.elements[i].adjustments = edit }
                 case .text:
                     let frame = slide.elements[i].frame
                     let overPhoto = photos.contains { $0.frame.x < frame.x + frame.width && frame.x < $0.frame.x + $0.frame.width

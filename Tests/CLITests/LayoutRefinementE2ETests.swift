@@ -240,6 +240,38 @@ import CoreText
         #expect(!dimGrounds.isEmpty && dimGrounds.allSatisfy { $0.hasPrefix("tone:") && $0.hasSuffix(":deep") })
     }
 
+    /// A tilted open horizon is levelled in the finished option; a hillside, which Vision also
+    /// reports as a tilted horizon, is left alone, and so is a document saved before the field existed.
+    @Test func openHorizonIsLevelledAndHillsidesAreLeftAlone() throws {
+        let library = try StylePackLoader.loadDesignedPages()
+        let records = ["sea", "slope", "plain"].map { photo($0, aspect: 3.0 / 4) }
+        var features: [AssetID: PhotoFeatures] = [:]
+        for record in records {
+            var f = PhotoFeatures(assetID: record.assetID, analyzerVersion: "fixture")
+            if record.assetID.rawValue != "plain" { f.horizonDegrees = 3 }
+            f.labels = [SceneLabel(identifier: "sky", confidence: 0.9)]
+                + (record.assetID.rawValue == "slope" ? [SceneLabel(identifier: "grass", confidence: 0.6)] : [])
+            features[record.assetID] = f
+        }
+        let ctx = CompositionContext(aspect: .portrait4x5,
+            photos: Dictionary(uniqueKeysWithValues: records.map { ($0.assetID, $0) }), features: features,
+            triage: [:], flagged: [], sequenceIntent: [:], stylePack: try StylePackLoader.load(), maxSlides: nil,
+            exactSet: true, pages: library.sets)
+        let moments = records.map { Direction.Moment(label: $0.assetID.rawValue, photos: [$0.assetID], mustInclude: [$0.assetID], size: "1") }
+        let direction = Direction(brief: "A day out", style: .baseline, coverAssetID: records[0].assetID,
+                                  orderedAssetIDs: records.map(\.assetID), moments: moments, coverCandidates: [records[0].assetID])
+        let result = try #require(PageSearch.search(direction, id: "c1", family: "3", pages: library.sets, context: ctx, seed: 3))
+        var turned: [String: Double] = [:]
+        for slide in result.plan.slides {
+            for element in slide.placement?.slide?.elements ?? [] where element.kind == .photo {
+                if let id = element.assetID { turned[id.rawValue] = element.adjustments?.straighten ?? 0 }
+            }
+        }
+        #expect(turned == ["sea": -3, "slope": 0, "plain": 0])
+        let old = try JSONDecoder().decode(PhotoAdjustments.self, from: Data(#"{"exposure":0.2}"#.utf8))
+        #expect(old.exposure == 0.2 && old.straighten == 0)
+    }
+
     @Test func groundToneTakesThePhotosHueAndStaysDark() throws {
         func solid(_ r: Double, _ g: Double, _ b: Double) throws -> CGImage {
             let ctx = try #require(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
