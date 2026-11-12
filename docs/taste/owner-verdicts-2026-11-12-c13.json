@@ -1,0 +1,24 @@
+[
+  {
+    "runID": "20261112-133619-d0fe41",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": "last two slides arent realy aestheic",
+    "rater": "owner",
+    "decidedAt": "2026-11-12T14:03:30Z",
+    "criticCost": 0.38261506676673873
+  },
+  {
+    "runID": "20261112-133619-d0fe41",
+    "option": "c1",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T14:03:51Z",
+    "criticCost": 0.38261506676673884
+  }
+]

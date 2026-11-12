@@ -194,6 +194,23 @@ The same-setting check no longer counts the tail of a photo carried over from th
 (under 15% of the slide). With that, on the owner's c9 ratings the contract flags exactly the two
 options rated no and none of the three rated yes.
 
+### Owner ratings of the wedding run (c13)
+
+`docs/taste/owner-verdicts-2026-11-12-c13.json`: c1 no, c2 almost ("last two slides aren't really
+aesthetic").
+
+| Seen | Earlier evidence | Rule |
+|---|---|---|
+| c1 opened on a girl alone in a hotel lobby looking down | Same photo was the last image the owner called "not aesthetic" (3c0f61 c2) | Triage v6: someone idle, waiting or on a phone in a lobby or corridor is "ok" at best. Planner v13: show the occasion itself |
+| c2's last two slides were a half-eaten meal bridged across two slides | Same bridge in 3c0f61 c1, rated no | A plate, drink or detail never spans two slides (search cost 14). Planner v13: food only when it looks good |
+
+c1 lost its planned cover because that photo was also the plain baseline's cover, so the search
+fell back to the next photo marked good: the lobby photo.
+
+Rerun (c14): the lobby photo is marked "none", emotional 0, and is not used; no detail is
+bridged; both options open on people (a selfie and a group by the water). The planner still uses
+the banana-leaf meal, the only food photo of the wedding, on one slide. Not rated.
+
 ## 12. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.

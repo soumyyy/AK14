@@ -469,3 +469,14 @@ type voice, a real cover, no mixed-event slides.
 - Contract on c9 ratings: flags both "no" options, none of the "yes".
 - Cost with a brief about $0.012 per run (was about $0.006).
 - Not verified: no owner rating of c13; the app's event/brief change not tapped through on the phone.
+
+## Wedding ratings (c13, 2026-11-12)
+
+- [x] Import (c1 no, c2 almost)
+- [x] No food or detail across two slides
+- [x] Idle or waiting people are not "good"; planner shows the occasion, food only when it looks good
+
+### Review
+
+- Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
+- c14: lobby photo gone, no detail bridged, contract clean. Not rated.

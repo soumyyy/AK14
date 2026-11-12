@@ -17,6 +17,9 @@ enum PageScore {
     /// A slide edge that runs through a face or a body. The owner rejected a group selfie bridged
     /// across two slides ("the faces aren't really selected well"); nothing is worth that cut.
     static let seamThroughPerson = 14.0
+    /// A plate, a dish or a small detail spread across two slides. The owner marked the last two
+    /// slides "not really aesthetic" when a half-eaten meal was bridged (d0fe41 c2, 3c0f61 c1).
+    static let bridgedDetail = 14.0
     /// A lone card that needs a toned ground: fine, but a full page, bridge or pair reads stronger.
     static let tonedCard = 0.6
     static let whiteCard = 5.0

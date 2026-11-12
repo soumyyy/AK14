@@ -417,6 +417,9 @@ public enum PageSearch {
                         return Array(Int(floor(frame.x))..<max(Int(floor(frame.x)) + 1, Int(ceil(frame.x + frame.width - 1e-6))))
                     })
                     result.score -= PageScore.blankRunMember * Double(page.slideCount - occupied.count)
+                    result.score -= PageScore.bridgedDetail * Double(fit.placed.filter { item in
+                        page.expandedSlots[item.slotIndex].frame.width > 1.01 && Self.isDetail(item.assetID, context: context)
+                    }.count)
                     result.score -= PageScore.seamThroughPerson * Double(fit.placed.filter { item in
                         Self.seamCutsPerson(frame: page.expandedSlots[item.slotIndex].frame, crop: item.crop,
                                             features: context.features[item.assetID])
@@ -630,6 +633,13 @@ public enum PageSearch {
     }
 
     /// Geometry, rather than catalogue id, identifies repeated authored pages.
+    /// A close photo of a thing (food, a drink, a detail): it reads on one slide, never across two.
+    static func isDetail(_ id: AssetID, context: CompositionContext) -> Bool {
+        let tags = Set(context.triage[id]?.tags ?? [])
+        if !tags.isDisjoint(with: ["food", "drink", "detail"]) { return true }
+        return SceneKinship.settings(context.features[id]).contains(.dining) && (context.features[id]?.faces.isEmpty ?? true)
+    }
+
     /// True when a slide edge inside `frame` (whose x runs in slides: 0...slideCount) falls
     /// across a face or a prominent body of the photo placed there.
     static func seamCutsPerson(frame: UnitRect, crop: UnitRect, features: PhotoFeatures?) -> Bool {
