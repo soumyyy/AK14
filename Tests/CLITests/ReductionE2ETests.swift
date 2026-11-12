@@ -108,6 +108,19 @@ import TestSupport
         elements: [ResolvedElement(kind: .photo, assetID: poorID, text: nil, frame: UnitRect(x: 0, y: 0, width: 1, height: 1),
                                    rotationDegrees: 0, crop: nil, zIndex: 0, opacity: 1, border: 0, shadow: false)], warnings: [])
     #expect(TasteCritic.review([slide], features: [:], distances: [:], poorPeople: [poorID]).findings.contains { $0.kind == .peopleLook })
+    // The first page shows someone who comes out well when the story has one, and a slide edge
+    // never runs through a person: both were the owner's reasons for a "no" on 2026-11-12.
+    var scenery = slide; scenery.elements[0].assetID = AssetID(rawValue: "hill")
+    var second = slide; second.index = 1; second.elements[0].assetID = fineID
+    #expect(TasteCritic.review([scenery, second], features: [:], distances: [:], goodPeople: [fineID]).findings.contains { $0.kind == .coverPeople })
+    #expect(!TasteCritic.review([second, scenery], features: [:], distances: [:], goodPeople: [fineID]).findings.contains { $0.kind == .coverPeople })
+    var selfie = PhotoFeatures(assetID: fineID, analyzerVersion: "fixture")
+    selfie.faces = [FaceRegion(box: UnitRect(x: 0.52, y: 0.4, width: 0.04, height: 0.05), captureQuality: 0.5)]
+    let across = UnitRect(x: 0, y: 0, width: 2, height: 1), whole = UnitRect(x: 0, y: 0, width: 1, height: 1)
+    #expect(PageSearch.seamCutsPerson(frame: across, crop: whole, features: selfie), "the seam passes beside a face")
+    #expect(!PageSearch.seamCutsPerson(frame: whole, crop: whole, features: selfie), "a photo on one slide has no seam")
+    selfie.faces = []
+    #expect(!PageSearch.seamCutsPerson(frame: across, crop: whole, features: selfie), "scenery may still span two slides")
     let stored = try JSONDecoder().decode(TriageScore.self, from: Data(#"{"emotionalValue":3,"imperfection":"neutral","safety":[],"tags":[],"confidence":"high"}"#.utf8))
     #expect(stored.people == nil && !stored.peopleComeOutBadly, "runs triaged before the field existed still load")
 }

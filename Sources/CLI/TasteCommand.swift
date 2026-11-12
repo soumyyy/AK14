@@ -281,6 +281,7 @@ enum TasteCommand {
         let records = Dictionary((ingest?.photos ?? []).map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
         let triage = (try? store.read(ConceptsReport.self, from: "plans/director.json"))?.triage ?? [:]
         let poorPeople = Set(triage.filter { $0.value.peopleComeOutBadly }.keys.map { AssetID(rawValue: $0) })
+        let goodPeople = Set(triage.filter { $0.value.people == "good" }.keys.map { AssetID(rawValue: $0) })
         let options = ((try? fm.contentsOfDirectory(atPath: run.appending(path: "layouts").path)) ?? []).sorted()
         return try options.map { option in
             let folder = run.appending(path: "layouts/\(option)")
@@ -288,7 +289,7 @@ enum TasteCommand {
             let slides = try files.map { try JSONCoding.decoder.decode(ResolvedSlide.self, from: Data(contentsOf: folder.appending(path: $0))) }
             let assets = slides.flatMap { $0.elements.compactMap { $0.kind == .photo ? $0.assetID : nil } }
             let critique = TasteCritic.review(slides, features: features, distances: index.distances(among: assets), photos: records,
-                                              poorPeople: poorPeople)
+                                              poorPeople: poorPeople, goodPeople: goodPeople)
             let pngs = try fm.contentsOfDirectory(atPath: run.appending(path: "slides/\(option)").path)
                 .filter { $0.hasSuffix(".png") }.sorted().map { run.appending(path: "slides/\(option)/\($0)") }
             // A clean sheet for blind judging, and a copy with the critic's flags for the reveal.

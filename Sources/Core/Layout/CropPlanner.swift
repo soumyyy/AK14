@@ -7,6 +7,14 @@ public enum CropPlanner {
         (f?.humans ?? []).filter { $0.height >= 0.2 }
     }
 
+    /// True when a vertical cut at photo x runs through someone: inside a body, or within a
+    /// face's width of a face (the shoulders and hair beside it).
+    public static func cutsPerson(atX x: Double, _ f: PhotoFeatures?) -> Bool {
+        guard let f else { return false }
+        if f.faces.contains(where: { x > $0.box.x - $0.box.width && x < $0.box.x + 2 * $0.box.width }) { return true }
+        return f.humans.contains { $0.height >= 0.1 && x > $0.x + 0.1 * $0.width && x < $0.x + 0.9 * $0.width }
+    }
+
     /// Faces union if any, else the largest salient region, else nil (centre). With faces, the horizontal extent
     /// also covers significant people so group shots are centred on everyone, not just their faces.
     public static func focus(_ f: PhotoFeatures?) -> UnitRect? {

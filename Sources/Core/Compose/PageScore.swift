@@ -14,6 +14,9 @@ enum PageScore {
     /// Two photos on one slide whose settings differ (a ceremony with a dining hall). Soft, but it
     /// outweighs anything a shared page can earn.
     static let strangers = 5.0
+    /// A slide edge that runs through a face or a body. The owner rejected a group selfie bridged
+    /// across two slides ("the faces aren't really selected well"); nothing is worth that cut.
+    static let seamThroughPerson = 14.0
     /// A lone card that needs a toned ground: fine, but a full page, bridge or pair reads stronger.
     static let tonedCard = 0.6
     static let whiteCard = 5.0

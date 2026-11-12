@@ -154,6 +154,24 @@ Two paid runs, 2026-11-12: 6 and 7 of 88 photos marked poor, 5 the same in both,
 four viewed by eye were fair: a from-below selfie mid-word, a face hidden behind another person,
 two with faces covered by headsets. The burst change is not measured.
 
+### Owner ratings of those runs (c9)
+
+`docs/taste/owner-verdicts-2026-11-12-c9.json`: 3 yes, 2 no. Each no became a rule.
+
+| Owner said | Cause found | Rule |
+|---|---|---|
+| "Bad first page and selection of photos" (e98b2e c2) | It opened on an empty hillside though four photos were marked good | The first page shows someone who comes out well, when the story has one |
+| "In the later photos, the faces aren't really selected well" (a05714 c1) | A group selfie was bridged across two slides and the seam ran through people | No slide edge cuts through a person (a body, or within a face's width of a face) |
+
+Both are search costs and contract rules. On the stored c9 layouts the contract now flags both
+rejected options; the recomposition (`.ak14-cache/taste/c10`) clears them. The three options
+rated yes are not flagged. The remaining broken rule is a05714 c2 slide 5 (two settings on one
+slide), an option the owner rated yes.
+
+Known gap: "The wedding day" run has no wedding photo. The on-device shortlist of 88 is chosen
+before the owner's brief is read, so photos the brief asks for may never reach the model. In that
+run the screening model gave every chosen photo emotional value 0.
+
 ## 11. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.

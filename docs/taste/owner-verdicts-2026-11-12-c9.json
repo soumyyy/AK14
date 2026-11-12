@@ -1,0 +1,57 @@
+[
+  {
+    "runID": "20261112-092234-e98b2e",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T10:16:15Z",
+    "criticCost": 0.28716688998788586
+  },
+  {
+    "runID": "20261112-092234-e98b2e",
+    "option": "c3",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T10:16:19Z",
+    "criticCost": 0.48950677633285516
+  },
+  {
+    "runID": "20261112-092353-a05714",
+    "option": "c2",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-12T10:16:26Z",
+    "criticCost": 0.9459981822967529
+  },
+  {
+    "runID": "20261112-092234-e98b2e",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": "Bad first page and selection of photos.",
+    "rater": "owner",
+    "decidedAt": "2026-11-12T10:16:30Z",
+    "criticCost": 0.2670807999372482
+  },
+  {
+    "runID": "20261112-092353-a05714",
+    "option": "c1",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": "In the later photos, the faces aren't really selected well.",
+    "rater": "owner",
+    "decidedAt": "2026-11-12T10:16:40Z",
+    "criticCost": 0.04599818229675284
+  }
+]

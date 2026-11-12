@@ -440,3 +440,17 @@ type voice, a real cover, no mixed-event slides.
 - c9 contract: 1 broken rule (a05714 c2 slide 5, photos from two settings on one slide).
 - "The wedding day" run chose hill photos and no wedding photo. Not investigated.
 - Not verified: no owner rating of c9; nothing run on the phone.
+
+## Rules from the c9 ratings (2026-11-12)
+
+- [x] Import c9 ratings (3 yes, 2 no)
+- [x] First page shows someone who comes out well
+- [x] No slide edge cuts through a person
+- [ ] Use the owner's brief when choosing the on-device shortlist (wedding run had no wedding photo)
+- [ ] Same-setting rule flags an option the owner rated yes (a05714 c2); recheck its threshold
+
+### Review
+
+- Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
+- Contract on stored c9 layouts: both rejected options flagged, none of the three accepted for the new rules. Recomposition clears both.
+- Not verified: no owner rating of c10; nothing run on the phone.

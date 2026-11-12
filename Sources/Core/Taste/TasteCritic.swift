@@ -21,6 +21,8 @@ public enum TasteCritic {
         case weakCover = "weak-cover"
         case mixedScene = "mixed-scene"
         case peopleLook = "people-look"
+        case coverPeople = "cover-people"
+        case seamCut = "seam-cut"
     }
 
     public struct Finding: Codable, Sendable, Equatable {
@@ -69,12 +71,15 @@ public enum TasteCritic {
         let slides = plan.slides.compactMap { $0.placement?.slide }
         guard slides.count == plan.slides.count else { return Report(findings: [], coverage: []) }
         let poor = Set(context.triage.filter { $0.value.peopleComeOutBadly }.keys)
-        return review(slides, features: context.features, distances: context.visualDistances, photos: context.photos, poorPeople: poor)
+        let good = Set(context.triage.filter { $0.value.people == "good" }.keys)
+        return review(slides, features: context.features, distances: context.visualDistances, photos: context.photos,
+                      poorPeople: poor, goodPeople: good)
     }
 
     public static func review(_ slides: [ResolvedSlide], features: [AssetID: PhotoFeatures],
                               distances: [AssetPair: Double], photos records: [AssetID: PhotoRecord] = [:],
-                              poorPeople: Set<AssetID> = []) -> Report {
+                              poorPeople: Set<AssetID> = [], goodPeople: Set<AssetID> = []) -> Report {
+        let shown = Set(slides.flatMap { $0.elements.compactMap { $0.kind == .photo ? $0.assetID : nil } })
         var findings: [Finding] = []
         var coverage: [Double] = []
         var dominant: [Double] = []
@@ -84,6 +89,22 @@ public enum TasteCritic {
             let covered = Self.coverage(photos)
             coverage.append(covered)
             dominant.append(photos.map { $0.frame.width * $0.frame.height }.max() ?? 0)
+            if index == 0, !shown.isDisjoint(with: goodPeople),
+               !photos.contains(where: { $0.assetID.map(goodPeople.contains) ?? false }) {
+                findings.append(Finding(kind: .coverPeople, slide: index, cost: Weights.peopleLook,
+                                        detail: "the first page shows no one, though the story has people who come out well"))
+            }
+            // A photo cropped at a slide's side edge through a face: the other half is on the next slide.
+            if photos.contains(where: { photo in
+                guard let crop = photo.crop, let id = photo.assetID else { return false }
+                let left = photo.frame.x <= 0.001 && crop.x > 0.02, right = photo.frame.x + photo.frame.width >= 0.999 && crop.x + crop.width < 0.98
+                guard left || right, crop.width < 0.75 else { return false }
+                return [left ? crop.x : nil, right ? crop.x + crop.width : nil].compactMap { $0 }
+                    .contains { CropPlanner.cutsPerson(atX: $0, features[id]) }
+            }) {
+                findings.append(Finding(kind: .seamCut, slide: index, cost: Weights.peopleLook,
+                                        detail: "a slide edge cuts through a person"))
+            }
             if photos.contains(where: { $0.assetID.map(poorPeople.contains) ?? false }) {
                 findings.append(Finding(kind: .peopleLook, slide: index, cost: Weights.peopleLook,
                                         detail: "someone in this photo does not come out well"))

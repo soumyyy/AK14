@@ -20,6 +20,12 @@ extension TasteCommand {
         Rule(name: "everyone shown comes out well") { _, findings in
             findings.filter { $0.kind == .peopleLook }.map { $0.slide + 1 }
         },
+        Rule(name: "the first page shows someone who comes out well") { _, findings in
+            findings.filter { $0.kind == .coverPeople }.map { $0.slide + 1 }
+        },
+        Rule(name: "no slide edge cuts through a person") { _, findings in
+            findings.filter { $0.kind == .seamCut }.map { $0.slide + 1 }
+        },
         Rule(name: "the cover photo fills at least half the page") { _, findings in
             findings.filter { $0.kind == .weakCover }.map { $0.slide + 1 }
         },

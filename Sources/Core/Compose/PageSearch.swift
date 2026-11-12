@@ -417,6 +417,10 @@ public enum PageSearch {
                         return Array(Int(floor(frame.x))..<max(Int(floor(frame.x)) + 1, Int(ceil(frame.x + frame.width - 1e-6))))
                     })
                     result.score -= PageScore.blankRunMember * Double(page.slideCount - occupied.count)
+                    result.score -= PageScore.seamThroughPerson * Double(fit.placed.filter { item in
+                        Self.seamCutsPerson(frame: page.expandedSlots[item.slotIndex].frame, crop: item.crop,
+                                            features: context.features[item.assetID])
+                    }.count)
                     if repeated { result.score -= PageScore.repeatedPage }
                     if monotonous { result.score -= PageScore.monotony }
                     result.score -= candidate.movedCost
@@ -463,7 +467,10 @@ public enum PageSearch {
             let allowed = photos.filter { !excludedCovers.contains($0) }
             let available = allowed.isEmpty ? photos : allowed
             let safe = available.filter { !context.flagged.contains($0) }
-            let choices = safe.isEmpty ? available : safe
+            // The first page is a person who comes out well whenever the story has one. The owner
+            // rejected an option that opened on an empty hillside ("bad first page").
+            let wellShown = safe.filter { context.triage[$0]?.people == "good" }
+            let choices = !wellShown.isEmpty && !context.keepOrder ? wellShown : safe.isEmpty ? available : safe
             let preferred = candidates.filter(choices.contains)
             plannedCover = candidates.first
             var cover = preferred.first ?? choices.first ?? firstPhoto
@@ -623,6 +630,16 @@ public enum PageSearch {
     }
 
     /// Geometry, rather than catalogue id, identifies repeated authored pages.
+    /// True when a slide edge inside `frame` (whose x runs in slides: 0...slideCount) falls
+    /// across a face or a prominent body of the photo placed there.
+    static func seamCutsPerson(frame: UnitRect, crop: UnitRect, features: PhotoFeatures?) -> Bool {
+        guard let features, frame.width > 0 else { return false }
+        let seams = stride(from: ceil(frame.x + 1e-6), to: frame.x + frame.width - 1e-6, by: 1)
+        return seams.contains { seam in
+            CropPlanner.cutsPerson(atX: crop.x + (seam - frame.x) / frame.width * crop.width, features)
+        }
+    }
+
     private static func geometrySignature(_ page: DesignedSet) -> String {
         let frames = page.expandedSlots.map { slot in
             [slot.frame.x, slot.frame.y, slot.frame.width, slot.frame.height].map { String(Int(($0 / 0.02).rounded())) }.joined(separator: ",")
