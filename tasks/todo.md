@@ -446,11 +446,26 @@ type voice, a real cover, no mixed-event slides.
 - [x] Import c9 ratings (3 yes, 2 no)
 - [x] First page shows someone who comes out well
 - [x] No slide edge cuts through a person
-- [ ] Use the owner's brief when choosing the on-device shortlist (wedding run had no wedding photo)
-- [ ] Same-setting rule flags an option the owner rated yes (a05714 c2); recheck its threshold
+- [x] Use the owner's brief when choosing the on-device shortlist (wedding run had no wedding photo)
+- [x] Same-setting rule flags an option the owner rated yes (a05714 c2); recheck its threshold
 
 ### Review
 
 - Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
 - Contract on stored c9 layouts: both rejected options flagged, none of the three accepted for the new rules. Recomposition clears both.
 - Not verified: no owner rating of c10; nothing run on the phone.
+
+## The brief chooses the photos (2026-11-12)
+
+- [x] With a brief and no event picked, the planner sees every event and keeps to one occasion
+- [x] With a brief, every distinct moment is screened (up to 240, batches of 100)
+- [x] Short sequence-intent lists are padded, not fatal
+- [x] Same-setting check ignores carried-over slivers
+
+### Review
+
+- Suite 210 of 211 (the load-only timing guard); iOS device build succeeded.
+- "The wedding day." now gives two wedding options; contract clean (c13).
+- Contract on c9 ratings: flags both "no" options, none of the "yes".
+- Cost with a brief about $0.012 per run (was about $0.006).
+- Not verified: no owner rating of c13; the app's event/brief change not tapped through on the phone.

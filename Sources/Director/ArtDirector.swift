@@ -251,7 +251,12 @@ public struct ArtDirector: Sendable {
         guard let prompt = load("triage.system", &out) else { return [:] }
         var result: [AssetID: TriageScore] = [:]
         var pending = input.shortlist.filter { $0.triageJPEG != nil }
+        // One call holds at most this many photos, so a long list is answered in full.
+        let batchSize = 100
         for attempt in 0..<2 where !pending.isEmpty {
+          let waiting = pending
+          for start in stride(from: 0, to: waiting.count, by: batchSize) {
+            let pending = Array(waiting[start..<min(start + batchSize, waiting.count)])
             var content: [ContentPart] = []
             if let hint = input.storyHint { content.append(.text("The owner describes this post as: \"\(hint)\". Treat it as the primary brief: what the post is about, who and what matters, and anything they want left out.")) }
             content.append(.text("Event: \(input.storyLabel) (\(input.dateSpan)). \(pending.count) candidate photos follow."))
@@ -261,7 +266,7 @@ public struct ArtDirector: Sendable {
             }
             let stage = attempt == 0 ? "triage" : "triage-repair"
             guard let text = await call(stage, prompt, content, Schemas.triage(ids: pending.map(\.assetID)),
-                                        reasoning: "low", &out, candidates: pending.count) else { break }
+                                        reasoning: "low", &out, candidates: pending.count) else { continue }
             guard let items = try? JSONDecoder().decode(TriageEnvelope.self, from: Data(text.utf8)).results else {
                 out.warnings.append("triage output could not be decoded"); continue
             }
@@ -270,7 +275,8 @@ public struct ArtDirector: Sendable {
                                               safety: item.safety, tags: item.tags, confidence: item.confidence,
                                               people: item.people)
             }
-            pending = pending.filter { result[$0.assetID] == nil }
+          }
+          pending = pending.filter { result[$0.assetID] == nil }
         }
         if !pending.isEmpty { out.warnings.append("triage missing for \(pending.count) photos; local ranking used for them") }
         return result
@@ -447,6 +453,15 @@ public struct ArtDirector: Sendable {
         do {
             var r = try JSONDecoder().decode(PlannerResponse.self, from: Data(text.utf8))
             r.recommendedSlideCount = r.spine.orderedAssetIDs.count
+            // Sequence intents are a soft layout hint. A short or long list is padded or trimmed
+            // rather than throwing the whole story away: the model sent 3 for 5 photos three times
+            // in a row on "The wedding day." (2026-11-12) and the run fell back to a local spine.
+            let wanted = r.spine.orderedAssetIDs.count
+            if r.spine.sequenceIntent.count != wanted {
+                r.spine.sequenceIntent = (0..<wanted).map { i in
+                    i < r.spine.sequenceIntent.count ? r.spine.sequenceIntent[i] : (i == 0 ? .opener : i == wanted - 1 ? .closer : .build)
+                }
+            }
             if keepOrder {
                 r.spine.orderedAssetIDs = pool
                 r.spine.sequenceIntent = pool.map { _ in r.spine.sequenceIntent.first ?? .build }

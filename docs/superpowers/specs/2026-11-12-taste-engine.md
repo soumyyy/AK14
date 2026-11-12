@@ -172,7 +172,29 @@ Known gap: "The wedding day" run has no wedding photo. The on-device shortlist o
 before the owner's brief is read, so photos the brief asks for may never reach the model. In that
 run the screening model gave every chosen photo emotional value 0.
 
-## 11. Not built
+## 11. The brief chooses the photos
+
+"The wedding day." produced no wedding photo, for two reasons:
+
+1. **Event.** With no event named, the largest event (448 photos, the hill trip) was used. The
+   wedding was a separate 10-photo event. Now, when there is a brief and nobody picked an event by
+   hand, the planner sees every event and keeps to the one occasion the brief describes (no
+   recap). In the app, tapping an event still restricts to it.
+2. **Shortlist.** Only the device's diverse shortlist (70 of 226 moments) reached the screening
+   model, and the shortlist cannot read the brief. With a brief, every distinct moment (up to 240)
+   is now screened, in calls of at most 100 photos. Cost per run rose from about $0.006 to $0.012.
+
+The planner also once returned 3 sequence intents for 5 photos three times running, which threw
+away its whole story. Intents are a soft hint, so a short list is now padded instead.
+
+Result, 2026-11-12 (`.ak14-cache/taste/c13`): both options are the wedding (the stage portrait,
+the meal, guests), title "The wedding day", contract clean.
+
+The same-setting check no longer counts the tail of a photo carried over from the previous slide
+(under 15% of the slide). With that, on the owner's c9 ratings the contract flags exactly the two
+options rated no and none of the three rated yes.
+
+## 12. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.
 - In-app like or cut marks, and a side-by-side option view.

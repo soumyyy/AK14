@@ -67,6 +67,13 @@ public enum TasteCritic {
         public static let peopleLook = 6.0
     }
 
+    /// Share of the slide a frame covers, clipped to the slide.
+    static func visibleArea(_ frame: UnitRect) -> Double {
+        let w = max(0, min(1, frame.x + frame.width) - max(0, frame.x))
+        let h = max(0, min(1, frame.y + frame.height) - max(0, frame.y))
+        return w * h
+    }
+
     public static func review(_ plan: CarouselPlan, context: CompositionContext) -> Report {
         let slides = plan.slides.compactMap { $0.placement?.slide }
         guard slides.count == plan.slides.count else { return Report(findings: [], coverage: []) }
@@ -128,7 +135,10 @@ public enum TasteCritic {
             }
 
             let strangers = records.isEmpty ? 0
-                : SceneKinship.strangers(photos.compactMap(\.assetID), features: features, photos: records)
+                // The tail of a photo carried over from the previous slide is not a second photo on
+                // this one: the owner rated such a slide yes (a05714 c2, 2026-11-12).
+                : SceneKinship.strangers(photos.filter { visibleArea($0.frame) >= 0.15 }.compactMap(\.assetID),
+                                         features: features, photos: records)
             if strangers > 0 {
                 findings.append(Finding(kind: .mixedScene, slide: index, cost: Weights.mixedScene,
                                         detail: "photos from different settings share the slide"))

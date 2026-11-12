@@ -94,7 +94,12 @@ struct RunPipeline: Sendable {
         if !options.exact, let requested = options.event, !events.contains(where: { $0.index == requested }) {
             throw ArgumentError.invalidEvent("\(requested) (found \(events.count) events)")
         }
-        let chosenEvent: Int? = options.exact || options.allEvents ? nil : (options.event ?? events.max(by: { $0.photoCount < $1.photoCount })?.index)
+        // With a brief and no event named, the brief chooses the occasion: the planner sees every
+        // event and keeps to the one the brief describes. "The wedding day." found no wedding while
+        // the largest event (a hill trip) was chosen for it.
+        let briefChooses = options.story != nil && options.event == nil && !options.allEvents && events.count > 1
+        let chosenEvent: Int? = options.exact || options.allEvents || briefChooses ? nil
+            : (options.event ?? events.max(by: { $0.photoCount < $1.photoCount })?.index)
         let selectedIDs = chosenEvent.flatMap { id in events.first(where: { $0.index == id })?.assetIDs }
         if let selectedIDs {
             let selected = Set(selectedIDs)
@@ -102,7 +107,9 @@ struct RunPipeline: Sendable {
             thumbByID = thumbByID.filter { selected.contains($0.key) }
             features = features.filter { selected.contains($0.key) }
         }
-        if options.event == nil && !options.allEvents && events.count > 1 {
+        if briefChooses {
+            log("Found \(events.count) events; the brief chooses which one the story is about. Name one with --event N.")
+        } else if options.event == nil && !options.allEvents && events.count > 1 {
             log("Found \(events.count) events:")
             for event in events {
                 let dates = event.start.map { Self.eventDate($0) } ?? "undated"
@@ -197,7 +204,7 @@ struct RunPipeline: Sendable {
             for e in output.exchanges {
                 try store.write(JSONValue.object([("request", e.request), ("response", e.response ?? .null)]), to: "llm/\(e.name).json")
             }
-            let triageCandidates = reduction.triageCandidates(photos: photos, features: features)
+            let triageCandidates = reduction.triageCandidates(photos: photos, features: features, everyMoment: options.story != nil)
             // The same photos `direct` measured, so later recompositions see identical distances.
             let distanceIDs = (options.exact ? reduction.shortlist : triageCandidates).map(\.assetID)
             reduction = Self.applyDirector(output, to: reduction, triageCandidates: triageCandidates, config: config)
@@ -304,7 +311,8 @@ struct RunPipeline: Sendable {
                         index: FeaturePrintIndex, folder: URL, options: RunOptions, stylePack: StylePack,
                         aspect: CarouselAspect, runID: String, thumbnailURLs: [AssetID: URL], warnings: inout [String]) async throws -> DirectorOutput {
         let photoByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.assetID, $0) })
-        let triageCandidates = options.exact ? reduction.shortlist : reduction.triageCandidates(photos: photos, features: features)
+        let triageCandidates = options.exact ? reduction.shortlist
+            : reduction.triageCandidates(photos: photos, features: features, everyMoment: options.story != nil)
         let shortlistPhotos = triageCandidates.compactMap { photoByID[$0.assetID] }
         let triageThumbs = try await thumbnails(shortlistPhotos, tier: .triage, folder: folder, warnings: &warnings)
         let planningThumbs = try await thumbnails(shortlistPhotos, tier: .planning, folder: folder, warnings: &warnings)

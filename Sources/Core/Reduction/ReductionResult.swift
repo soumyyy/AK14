@@ -9,6 +9,9 @@ public struct Funnel: Codable, Sendable, Equatable {
 public struct ReductionResult: Codable, Sendable {
     /// Hard cap on low-resolution triage images in a model request, including alternate burst frames.
     public static let maximumTriageCandidates = 120
+    /// With an owner's brief the model screens every distinct moment, up to this many. The local
+    /// shortlist cannot read a brief: "the wedding day" found no wedding photo among its 70.
+    public static let maximumBriefCandidates = 240
     public var config: ReductionConfig
     public var clusters: [ShotCluster]
     public var junk: [JunkDisposition]
@@ -61,7 +64,12 @@ public struct ReductionResult: Codable, Sendable {
     /// Adds at most one safe alternate per shortlisted burst, preserving shortlist representatives first.
     /// The fixed cap bounds thumbnail generation and model image count. Ties resolve by AssetID.
     public func triageCandidates(photos: [PhotoRecord], features: [AssetID: PhotoFeatures],
-                                 limit: Int = maximumTriageCandidates) -> [RankedCandidate] {
+                                 limit: Int = maximumTriageCandidates, everyMoment: Bool = false) -> [RankedCandidate] {
+        if everyMoment {
+            // The diverse shortlist first, then every other moment by score: one frame per moment.
+            let listed = Set(shortlist.map(\.assetID))
+            return Array((shortlist + ranked.filter { !listed.contains($0.assetID) }).prefix(Self.maximumBriefCandidates))
+        }
         let limit = max(0, limit)
         let base = Array(shortlist.prefix(limit))
         guard base.count < limit else { return base }

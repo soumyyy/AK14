@@ -36,7 +36,7 @@ struct StoryPipeline: Sendable {
              eventAssetIDs: Set<AssetID>? = nil, storyHint: String? = nil,
              eventSegments: [EventSegment]? = nil,
              occasionResult: OccasionSplitter.Result? = nil,
-             exactSet: Bool = false, keepOrder: Bool = false,
+             exactSet: Bool = false, keepOrder: Bool = false, briefChoosesOccasion: Bool = false,
              progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> [StoryOption] {
         let clock = ContinuousClock()
         var timings: [StageTiming] = []
@@ -137,7 +137,8 @@ struct StoryPipeline: Sendable {
         stageStart = clock.now
         if modelAssist, let client = responsesClient {
             progress("Preparing a private photo summary for the model…")
-            let candidates = exactSet ? [] : reduction.triageCandidates(photos: photos, features: features)
+            let candidates = exactSet ? [] : reduction.triageCandidates(photos: photos, features: features,
+                                                                         everyMoment: modelAssist && storyHint != nil)
             let candidateIDs = exactSet ? photos.map(\.assetID) : candidates.map(\.assetID)
             async let triageURLsTask = thumbnailerURLs(candidateIDs, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
                                                        tier: .triage, progressName: "Preparing triage thumbnails", progress: progress)
@@ -191,7 +192,7 @@ struct StoryPipeline: Sendable {
             var directorInput = DirectorInput(storyLabel: "a personal event", dateSpan: dateSpan, requestedSlides: nil,
                               shortlist: cards, selectPool: poolSelector, composition: context, runID: runID,
                               storyHint: modelAssist ? storyHint : nil,
-                              allowMultiEventRecap: !exactSet && eventSegments.map { $0.count > 1 } == true && eventAssetIDs == nil,
+                              allowMultiEventRecap: !exactSet && eventSegments.map { $0.count > 1 } == true && eventAssetIDs == nil && !briefChoosesOccasion,
                               exactSet: exactSet, keepOrder: keepOrder)
             if exactSet { directorInput.maxPlanningImages = cards.count }
             let output = await ArtDirector(client: client, stylePack: stylePack).direct(directorInput)

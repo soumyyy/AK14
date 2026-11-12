@@ -121,6 +121,9 @@ import TestSupport
     #expect(!PageSearch.seamCutsPerson(frame: whole, crop: whole, features: selfie), "a photo on one slide has no seam")
     selfie.faces = []
     #expect(!PageSearch.seamCutsPerson(frame: across, crop: whole, features: selfie), "scenery may still span two slides")
+    // The tail of a photo carried over from the previous slide is not a second photo on the slide.
+    #expect(TasteCritic.visibleArea(UnitRect(x: 0, y: 0, width: 0.07, height: 1)) < 0.15)
+    #expect(TasteCritic.visibleArea(UnitRect(x: -0.9, y: 0, width: 1, height: 1)) < 0.15)
     let stored = try JSONDecoder().decode(TriageScore.self, from: Data(#"{"emotionalValue":3,"imperfection":"neutral","safety":[],"tags":[],"confidence":"high"}"#.utf8))
     #expect(stored.people == nil && !stored.peopleComeOutBadly, "runs triaged before the field existed still load")
 }
@@ -149,6 +152,12 @@ import TestSupport
     let distance: (AssetID, AssetID) -> Double? = { lhs, rhs in distances[Set([lhs, rhs])] }
     let reduction = ReductionResult.reduce(photos: photos, features: features, distance: distance)
     let candidates = reduction.triageCandidates(photos: photos, features: features)
+    // With an owner's brief the model screens every usable moment, not only the local shortlist,
+    // because the shortlist cannot read the brief.
+    var short = reduction; short.shortlist = Array(reduction.shortlist.prefix(1))
+    let briefed = short.triageCandidates(photos: photos, features: features, everyMoment: true)
+    #expect(Set(briefed.map(\.assetID)) == Set(reduction.ranked.map(\.assetID)))
+    #expect(briefed.first?.assetID == short.shortlist.first?.assetID, "the shortlist leads")
     #expect(reduction.junk.first { $0.assetID == ids[2] }?.verdict == .reject)
     #expect(!candidates.contains { $0.assetID == ids[2] })
     let burstCluster = try #require(reduction.clusters.first { $0.memberAssetIDs.contains(ids[0]) })

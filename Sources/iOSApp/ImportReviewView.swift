@@ -38,6 +38,8 @@ final class ImportReviewModel {
     private var occasionFeatures: [AssetID: PhotoFeatures] = [:]
     private var occasionThumbnailURLs: [AssetID: URL] = [:]
     var selectedEventIndex: Int?
+    /// True once the person taps an event. Until then a brief chooses the occasion.
+    var eventChosenByPerson = false
     var storyHint = ""
     var importedFolder: URL?
     var retainedSourceFolders: Set<URL> = []
@@ -169,6 +171,7 @@ final class ImportReviewModel {
             records = result.photos.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
             events = EventSegmenter.segment(result.photos)
             selectedEventIndex = events.max(by: { $0.photoCount < $1.photoCount })?.index
+            eventChosenByPerson = false
             await prepareOccasionChoices(useModel: modelAssist)
             storyHint = ""
             options = []
@@ -263,12 +266,15 @@ final class ImportReviewModel {
                 return { try await StyleConfigClient.fetch(from: configURL) }
             }) : nil
             progressMessage = "Preparing photos"
+            let brief = storyHint.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            let briefChooses = brief != nil && !eventChosenByPerson && !exactSet && events.count > 1
             let generated = try await StoryPipeline(responsesClient: client, stylePackProvider: configProvider)
                 .run(folder: importedFolder, modelAssist: useModelAssistance, importDuration: importDuration,
-                     eventAssetIDs: selectedEventIndex.flatMap { selected in events.first { $0.index == selected }.map { Set($0.assetIDs) } },
-                     storyHint: storyHint.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+                     eventAssetIDs: briefChooses ? nil
+                        : selectedEventIndex.flatMap { selected in events.first { $0.index == selected }.map { Set($0.assetIDs) } },
+                     storyHint: brief,
                      eventSegments: events, occasionResult: occasionSplitResult,
-                     exactSet: exactSet, keepOrder: keepOrder) { [weak self] message in
+                     exactSet: exactSet, keepOrder: keepOrder, briefChoosesOccasion: briefChooses) { [weak self] message in
                     Task { @MainActor in self?.progressMessage = message }
                 }
             options = generated
@@ -930,6 +936,7 @@ struct ImportReviewView: View {
                         ForEach(model.events, id: \.index) { event in
                             Button {
                                 model.selectedEventIndex = event.index
+                                model.eventChosenByPerson = true
                             } label: {
                                 HStack(spacing: 12) {
                                     EventCover(event: event, records: model.records, folder: model.importedFolder)
@@ -951,6 +958,7 @@ struct ImportReviewView: View {
                         }
                         Button {
                             model.selectedEventIndex = nil
+                            model.eventChosenByPerson = true
                         } label: {
                             Label("One story across all events", systemImage: model.selectedEventIndex == nil ? "largecircle.fill.circle" : "circle")
                         }
