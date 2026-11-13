@@ -170,6 +170,16 @@ public enum PageSearch {
             whole.removeAll { $0.photos.isEmpty }
             if whole.flatMap(\.photos).count >= minimumEdgePhotos { moments = whole }
         }
+        if !context.exactSet, !context.keepOrder {
+            // The planner's must-include is not the owner's: a frame triage scored 2 or below for
+            // looks is never required, and a moment of only such frames leaves while five photos
+            // remain (owner marked such a closer "bad pic", 6e1f30 c2, 2026-11-14).
+            func weak(_ id: AssetID) -> Bool { (context.triage[id]?.visualValue ?? 3) <= 2 }
+            var optional = moments
+            for index in optional.indices { optional[index].mustInclude.removeAll(where: weak) }
+            let kept = optional.filter { $0.photos.contains { !weak($0) } }
+            moments = kept.flatMap(\.photos).count >= minimumEdgePhotos ? kept : optional
+        }
         let photos = moments.flatMap(\.photos)
         guard let firstPhoto = photos.first else { return [] }
         let pages = all.filter {
@@ -656,10 +666,15 @@ public enum PageSearch {
             beam = prune(next)
         }
         func finalScore(_ state: State) -> Double {
-            guard let target = context.maxSlides else { return state.score }
+            var score = state.score
+            // The last slide is what the post leaves behind: the owner marked a weak closer in
+            // four ratings (the last, 6e1f30 c2 slide 8 "bad pic", had looks 2).
+            if !context.exactSet, let last = state.steps.last?.photos.last,
+               (context.triage[last]?.visualValue ?? 3) <= 2 { score -= PageScore.weakCloser }
+            guard let target = context.maxSlides else { return score }
             let count = state.steps.reduce(0) { $0 + ($1.pageID.flatMap { byID[$0]?.slideCount } ?? 1) }
             // The owner's slide count is a limit: one slide short is free, any slide over is costly.
-            return state.score - PageScore.slideCountMiss * Double(max(0, target - count - 1))
+            return score - PageScore.slideCountMiss * Double(max(0, target - count - 1))
                 - PageScore.slideOverLimit * Double(max(0, count - target - state.overage))
         }
         // Every transition consumes a photo or advances a moment, so the dynamic guard is above

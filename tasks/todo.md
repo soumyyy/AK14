@@ -560,3 +560,10 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Fresh runs24 (r24t, r24o): no paper slides, no split groups; trip options open on the tea-garden couple and the girl with arms out. Contract: trip clean; no-brief options share 62% of photos.
 - Seen but not fixed: arms-out poses repeat (two in the first five slides of several options).
 - Suite 211 of 212. Timing guard is at its 0.8 s limit on this machine even at the previous commit: follow-up to speed up PageSearch.
+
+## Weak closer (2026-11-14)
+- r24t c1 yes; c2 almost, slide 8 "bad pic" (fence couple, triage looks 2, planner must-include and closer). No-brief download was empty.
+- [x] Planner v18: closer visual 4-5, never 2 or below; leave out looks-2 frames when possible.
+- [x] PageSearch: looks <= 2 is never required; a moment of only such frames leaves while 5 remain; a weak last photo costs 6.
+### Review
+- Recomposed copy (runs25/r25t): c2 now ends on the sea group (7 slides); contract clean. Suite 211 of 212 (timing guard), iOS build ok.

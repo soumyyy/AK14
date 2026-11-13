@@ -24,6 +24,8 @@ enum PageScore {
     /// photo already in the run. The owner said the number of split photos does not matter, a
     /// monotonous run does (b46be6 c2 "too many photos split": four misty views in a row).
     static let sameFeel = 1.5, sameToneDelta = 10.0
+    /// A last photo the triage scored 2 or below for looks.
+    static let weakCloser = 6.0
     /// A lone card that needs a toned ground: fine, but a full page, bridge or pair reads stronger.
     static let tonedCard = 0.6
     static let whiteCard = 5.0
