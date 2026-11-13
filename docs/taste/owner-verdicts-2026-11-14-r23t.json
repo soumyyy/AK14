@@ -1,0 +1,34 @@
+[
+  {
+    "runID": "20261113-033641-b46be6",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-13T21:12:18Z",
+    "criticCost": 0.08222617149353029,
+    "offSlides": [
+      1,
+      5,
+      6,
+      12
+    ]
+  },
+  {
+    "runID": "20261113-033641-b46be6",
+    "option": "c1",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-13T21:12:25Z",
+    "criticCost": 0.11389654159545895,
+    "offSlides": [
+      1,
+      3
+    ]
+  }
+]

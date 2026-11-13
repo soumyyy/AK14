@@ -546,3 +546,17 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 ### Review
 - runs23 / r23t: trip c2 alternates splits with single slides (3 splits, none adjacent). No-brief options unchanged and clean.
 - Suite 211 of 212 (timing guard under load). Fable 5.2 review: docs/superpowers/specs/2026-11-13-taste-engine-review.md.
+
+## Owner ratings with marked slides (2026-11-14)
+- r23t c2 no (slides 1,5,6,12), c1 almost (1,3); r23o c2 almost (1,2), c1 yes (2).
+- Causes: baseline cover blocked the planner's cover (c1 opened on a looks-2 selfie); "person cover" rule overrode the planner's landscape cover and fell back in story order (small crouching figure); paper-band tea selfie; split beach group; triage scored a flat grey view 5 and a peeking face as no people.
+- [x] Baseline no longer constrains designed covers.
+- [x] Fallback openers ranked by triage visual + emotional; gated pass needs visual >= 3.
+- [x] Planner v17: cover is a person who comes out well and fills the frame.
+- [x] Triage v8: flat grey views with nothing to hold the eye <= 3; partly shown faces are poor, never none.
+- [x] Group-tagged photos never split; photos that can only run small are dropped while 5 remain.
+
+### Review
+- Fresh runs24 (r24t, r24o): no paper slides, no split groups; trip options open on the tea-garden couple and the girl with arms out. Contract: trip clean; no-brief options share 62% of photos.
+- Seen but not fixed: arms-out poses repeat (two in the first five slides of several options).
+- Suite 211 of 212. Timing guard is at its 0.8 s limit on this machine even at the previous commit: follow-up to speed up PageSearch.

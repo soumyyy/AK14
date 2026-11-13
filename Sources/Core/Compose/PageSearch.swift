@@ -159,9 +159,16 @@ public enum PageSearch {
                 guard !small.isEmpty, moments[index].photos.contains(where: { !small.contains($0) }) else { continue }
                 moments[index].mustInclude.removeAll(where: small.contains)
             }
-            // A moment that can only run small is left out while the rest still make a post.
-            let whole = moments.filter { $0.photos.contains { fillsEdge($0, context: context) } }
-            if whole.count < moments.count, whole.flatMap(\.photos).count >= minimumEdgePhotos { moments = whole }
+            // A photo that can only run small is left out while the rest still make a post: the
+            // owner marked every paper-band slide off (2026-11-14).
+            var whole = moments
+            for index in whole.indices {
+                let kept = whole[index].photos.filter { fillsEdge($0, context: context) }
+                whole[index].photos = kept
+                whole[index].mustInclude.removeAll { !kept.contains($0) }
+            }
+            whole.removeAll { $0.photos.isEmpty }
+            if whole.flatMap(\.photos).count >= minimumEdgePhotos { moments = whole }
         }
         let photos = moments.flatMap(\.photos)
         guard let firstPhoto = photos.first else { return [] }
@@ -483,6 +490,10 @@ public enum PageSearch {
                     result.score -= PageScore.seamThroughPerson * Double(fit.placed.filter { item in
                         Self.seamCutsPerson(frame: page.expandedSlots[item.slotIndex].frame, crop: item.crop,
                                             features: context.features[item.assetID])
+                            // A group is one picture of people: split, it reads as two halves
+                            // (owner marked the split beach group's second slide off, 2026-11-14).
+                            || (page.expandedSlots[item.slotIndex].frame.width > 1.01
+                                && context.triage[item.assetID]?.tags.contains("group") == true)
                     }.count)
                     if repeated { result.score -= PageScore.repeatedPage }
                     if monotonous { result.score -= PageScore.monotony }
@@ -562,10 +573,16 @@ public enum PageSearch {
                       let largest = context.features[photo]?.faces.map(\.box.height).max(), largest >= 0.05 else { return false }
                 return (context.triage[photo]?.emotionalValue ?? 3) >= 3
             }
+            // Fallbacks in order of quality, not story order: the owner marked weak first-half
+            // openers off (a looks-2 selfie, a small crouching figure; 2026-11-14).
+            func quality(_ photo: AssetID) -> Int {
+                (context.triage[photo]?.visualValue ?? 3) + (context.triage[photo]?.emotionalValue ?? 3)
+            }
+            let fallbacks = choices.enumerated().sorted { (quality($0.element), -$0.offset) > (quality($1.element), -$1.offset) }.map(\.element)
             // Gated pass first; if nothing at all can open, any photo may (a usable page beats a white card).
             for gated in [true, false] where openers.isEmpty {
-                for candidate in choices where !preferred.contains(candidate) && !openers.contains(candidate)
-                    && (!gated || canOpen(candidate)) {
+                for candidate in fallbacks where !preferred.contains(candidate) && !openers.contains(candidate)
+                    && (!gated || (canOpen(candidate) && (context.triage[candidate]?.visualValue ?? 3) >= 3)) {
                     if !openers.isEmpty, context.exactSet { break }
                     var opening = initial
                     opening.cover = candidate

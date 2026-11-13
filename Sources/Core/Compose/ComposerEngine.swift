@@ -262,10 +262,10 @@ public enum ComposerEngine {
 
     private static func distinct(_ a: CarouselPlan, _ b: CarouselPlan, context: CompositionContext) -> Bool {
         if a.isBaseline || b.isBaseline {
-            // The baseline is a control, not one of the designed options. Keep its cover
-            // distinct so the comparison remains meaningful, without applying option-only
-            // selection and template-family thresholds to it.
-            return a.coverAssetID != b.coverAssetID
+            // The baseline is a control the owner never rates. It used to block a designed
+            // option from the planner's cover, which then opened on a weak fallback (owner marked
+            // slide 1 off on b46be6 c1, 2026-11-14), so it constrains nothing.
+            return true
         }
         if a.slides.contains(where: { $0.placement != nil }), b.slides.contains(where: { $0.placement != nil }) {
             return a.coverAssetID != b.coverAssetID
