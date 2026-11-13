@@ -514,3 +514,14 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - No brief: 0 broken rules. Wedding: 1 (stage line-up runs small; only frame of its moment).
 - Option-drop in the composer reverted (renumbered stored options).
 - Suite 210 of 211 (timing guard passes alone); iOS device build succeeded.
+
+## Longer stories from the whole roll (2026-11-13)
+- [x] Planner told how many days the photos span; length scales: 1 day 6-10, 2 days 8-12, 3+ days 10-15 (up to 20).
+- [x] Planner v16: at least 2 alternatives per moment when the pool has them.
+- [x] Contract slide range 5-20 (Instagram's limit) instead of 5-10.
+- [x] Re-ran the trip (no brief, and "Our whole trip.") into runs21; reviews r21o, r21t.
+
+### Review
+- Trip brief: 9-10 photos over 13-14 slides across hills, tea garden, lookout, arcade, beach (was 6 photos).
+- No brief: 6-10 photos. Contract: one paper slide per option (tea-garden selfie), trip-brief options share 73% of photos.
+- Suite 210 of 211 (timing guard, load only); iOS device build succeeded.

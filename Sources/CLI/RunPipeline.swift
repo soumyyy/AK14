@@ -345,9 +345,11 @@ struct RunPipeline: Sendable {
         // Only the event's length is sent: no folder name (it may contain a study code or a name) and no calendar dates.
         let dates = shortlistPhotos.compactMap(\.metadata.capturedAt)
         var span = "duration unknown"
+        var spanDays: Int?
         if let first = dates.min(), let last = dates.max() {
             let days = Int(last.timeIntervalSince(first) / 86_400) + 1
             span = days <= 1 ? "a single day" : "\(days) days"
+            spanDays = days
         }
 
         let vocabulary: [DesignedSet] = (try? StylePackLoader.loadDesignedSets()).flatMap { library in
@@ -378,6 +380,7 @@ struct RunPipeline: Sendable {
                                                    requestedSlides: options.slides, shortlist: cards, selectPool: selectPool,
                                                    composition: composition, runID: runID, storyHint: options.story,
                                                    allowMultiEventRecap: options.allEvents, exactSet: options.exact, keepOrder: options.keepOrder)
+        input.days = spanDays
         input.analysisThumbnails = Dictionary(uniqueKeysWithValues: thumbnailURLs.compactMap { id, url in try? (id, Data(contentsOf: url)) })
         input.judgeEnabled = options.judge == true || (options.judge != false && stylePack.judge?.enabled == true)
         return await director.direct(input)

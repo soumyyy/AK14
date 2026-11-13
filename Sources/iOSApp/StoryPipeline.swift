@@ -177,10 +177,12 @@ struct StoryPipeline: Sendable {
                                                      config: reductionConfig).map(\.assetID)
             }
             let dateSpan: String
+            var spanDays: Int?
             let dates = candidateIDs.compactMap { photoByID[$0]?.metadata.capturedAt }
             if let first = dates.min(), let last = dates.max() {
                 let days = Int(last.timeIntervalSince(first) / 86_400) + 1
                 dateSpan = days == 1 ? "a single day" : "\(days) days"
+                spanDays = days
             } else { dateSpan = "duration unknown" }
             var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
                                              flagged: [], sequenceIntent: [:], stylePack: stylePack, maxSlides: nil,
@@ -194,6 +196,7 @@ struct StoryPipeline: Sendable {
                               storyHint: modelAssist ? storyHint : nil,
                               allowMultiEventRecap: !exactSet && eventSegments.map { $0.count > 1 } == true && eventAssetIDs == nil && !briefChoosesOccasion,
                               exactSet: exactSet, keepOrder: keepOrder)
+            directorInput.days = spanDays
             if exactSet { directorInput.maxPlanningImages = cards.count }
             let output = await ArtDirector(client: client, stylePack: stylePack).direct(directorInput)
             guard !output.plans.isEmpty else { throw PipelineFailure.directorProducedNoPlans }

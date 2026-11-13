@@ -23,6 +23,8 @@ public struct CandidateCard: Sendable {
 public struct DirectorInput: Sendable {
     public var storyLabel: String
     public var dateSpan: String
+    /// Calendar days the candidates span, when known; sets how long the story may run.
+    public var days: Int?
     public var requestedSlides: Int?
     public var storyHint: String?
     public var allowMultiEventRecap: Bool
@@ -339,11 +341,21 @@ public struct ArtDirector: Sendable {
         return result
     }
 
+    /// How long the story should run when the owner gave no slide count. A trip of several days
+    /// is told across its days and places; one afternoon stays short.
+    static func lengthAdvice(days: Int?) -> String {
+        switch days ?? 1 {
+        case ...1: return "Choose the length yourself: usually 6-10 photos, fewer if the pool is weak."
+        case 2: return "These photos span 2 days. Choose the length yourself: usually 8-12 photos, covering both days."
+        default: return "These photos span \(days!) days. Tell the whole stretch, not one afternoon of it: usually 10-15 photos across its days and places, up to 20 when every frame earns its place. Never pad with weak or repeated frames."
+        }
+    }
+
     private func plannerContent(_ input: DirectorInput, pool: [AssetID], cards: [AssetID: CandidateCard],
                                 triage: [AssetID: TriageScore]) -> [ContentPart] {
         let target = input.exactSet ? "The requested slide count is handled by grouping during composition; keep every candidate in the spine."
             : input.requestedSlides.map { "The owner wants about \($0) slides. Treat that as a soft page-count target: choose photos for the story, and let the layout engine decide how many photos share each slide. List moments with ranked alternatives." }
-                ?? "Choose the length yourself: usually 6-10, fewer if the pool is weak."
+                ?? Self.lengthAdvice(days: input.days)
         let constitution = stylePack.constitution ?? Self.defaultConstitution
         var content: [ContentPart] = [.text("""
         Event: \(input.storyLabel) (\(input.dateSpan)). \(pool.count) candidates, listed best-first by a local ranking (which is only a hint).

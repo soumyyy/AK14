@@ -60,8 +60,8 @@ extension TasteCommand {
         Rule(name: "no text on photo slides") { slides, _ in
             slides.enumerated().filter { $0.element.elements.contains { $0.kind == .text } }.map { $0.offset + 1 }
         },
-        Rule(name: "5 to 10 slides", selection: true) { slides, _ in
-            slides.isEmpty || (5...10).contains(slides.count) ? [] : [slides.count]
+        Rule(name: "5 to 20 slides", selection: true) { slides, _ in
+            slides.isEmpty || (5...20).contains(slides.count) ? [] : [slides.count]
         },
     ]
 
