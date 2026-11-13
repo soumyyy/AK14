@@ -525,3 +525,14 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Trip brief: 9-10 photos over 13-14 slides across hills, tea garden, lookout, arcade, beach (was 6 photos).
 - No brief: 6-10 photos. Contract: one paper slide per option (tea-garden selfie), trip-brief options share 73% of photos.
 - Suite 210 of 211 (timing guard, load only); iOS device build succeeded.
+
+## Owner ratings on runs21 (2026-11-13)
+- r21o c1 yes ("last slide mid / needed zoom"), c2 almost ("last slide is mid"); r21t c1 yes, c2 yes ("too many photos split").
+- [x] Crop to the main group: people grouped by gaps; a clear minority standing apart may leave the frame whole, never in part. The subject that must survive an edge crop is that group, not the saliency region.
+- [x] At most two photos split across slides before each extra costs 3.0.
+- [x] e2e test: a wide sea group with a bystander fills an edge slide.
+
+### Review
+- Re-laid-out copies (runs22, reviews r22o/r22t): the beach group closer now fills its slide; trip c2 has 2 split photos instead of 4. No-brief contract clean.
+- Still open: tea-garden selfie with faces at both edges floats on paper; the two trip options share 73% of photos.
+- Suite 211 of 212 (timing guard, load only). Fable 5.2 review of the engine running in a delegate.

@@ -41,8 +41,13 @@ public enum SlotAssignment {
         // every face survives: a plate or a view reads better filling one
         // slide than bridged across two or floated on a card.
         let fullSlide = page.familyID == PageSearch.edgeFamily && slot.frame.width <= 1.01
-        // A wide plate or view keeps its centre; with people, the main subject must survive whole.
-        let subjectKept = (f?.faces.isEmpty ?? true) || CropPlanner.salientRetention(f, crop: crop) >= 0.85
+        // A wide plate or view keeps its centre; with people, the group the photo is about must
+        // survive whole (the sea around a family is not the subject). The owner asked for a
+        // small beach group to be zoomed in rather than floated on paper (2026-11-13).
+        let subjectKept: Bool = {
+            guard let group = CropPlanner.mainGroup(f) else { return true }
+            return group.lowerBound >= crop.x - 0.01 && group.upperBound <= crop.x + crop.width + 0.01
+        }()
         let floor = fullSlide && subjectKept ? edgeCropFloor : cropFloor
         // Edge to edge, a seam never crosses a person: the owner rejected a bridged group (2026-11-12).
         if page.familyID == PageSearch.edgeFamily, slot.frame.width > 1.01,

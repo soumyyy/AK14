@@ -17,9 +17,41 @@ public enum CropPlanner {
 
     /// Faces union if any, else the largest salient region, else nil (centre). With faces, the horizontal extent
     /// also covers significant people so group shots are centred on everyone, not just their faces.
+    /// The horizontal span of the people a photo is about: faces and bodies grouped by the gaps
+    /// between them, keeping the group with the most faces. Someone standing well apart, such as
+    /// a passer-by at the edge of a beach shot, falls outside it. Nil without faces.
+    public static func mainGroup(_ f: PhotoFeatures?) -> ClosedRange<Double>? {
+        guard let f, let largest = f.faces.max(by: { $0.box.height < $1.box.height }) else { return nil }
+        let items = (f.faces.map(\.box) + f.humans.filter { $0.height >= 0.1 }).sorted { $0.x < $1.x }
+        let widths = items.map(\.width).sorted()
+        let gap = max(0.05, 1.5 * widths[widths.count / 2])
+        var groups: [ClosedRange<Double>] = []
+        for item in items {
+            if let last = groups.last, item.x <= last.upperBound + gap {
+                groups[groups.count - 1] = last.lowerBound...max(last.upperBound, item.x + item.width)
+            } else { groups.append(item.x...(item.x + item.width)) }
+        }
+        // The group with the most faces; the largest face breaks a tie.
+        func faces(_ g: ClosedRange<Double>) -> Int { f.faces.filter { g.contains($0.box.x + $0.box.width / 2) }.count }
+        let centre = largest.box.x + largest.box.width / 2
+        let ranked = groups.sorted { (faces($0), $0.contains(centre) ? 1 : 0) > (faces($1), $1.contains(centre) ? 1 : 0) }
+        // Only a clear majority makes the others bystanders: two people at opposite edges are a pair.
+        if ranked.count > 1, faces(ranked[0]) <= faces(ranked[1]) {
+            return ranked.map(\.lowerBound).min()!...ranked.map(\.upperBound).max()!
+        }
+        return ranked.first
+    }
+
+    /// True when a box lies inside the main group's span.
+    static func inGroup(_ box: UnitRect, _ group: ClosedRange<Double>?) -> Bool {
+        guard let group else { return true }
+        return box.x + box.width > group.lowerBound && box.x < group.upperBound
+    }
+
     public static func focus(_ f: PhotoFeatures?) -> UnitRect? {
-        if let faces = f?.faces.map(\.box), !faces.isEmpty {
-            let people = significantPeople(f)
+        let group = mainGroup(f)
+        if let faces = f?.faces.map(\.box).filter({ inGroup($0, group) }), !faces.isEmpty {
+            let people = significantPeople(f).filter { inGroup($0, group) }
             guard !people.isEmpty else { return union(faces) }
             let wide = union(faces + people), heads = union(faces)
             return UnitRect(x: wide.x, y: heads.y, width: wide.width, height: heads.height)
@@ -63,11 +95,17 @@ public enum CropPlanner {
     /// True when every face is fully inside the crop and no significant person is cut at the sides
     /// (at most 12% of their width) or loses their head / more than 40% of their height.
     public static func facesFit(_ f: PhotoFeatures?, crop: UnitRect) -> Bool {
+        let group = mainGroup(f)
+        // Someone standing apart from the group may leave the frame whole, never in part.
+        func outside(_ b: UnitRect) -> Bool {
+            !inGroup(b, group) && (b.x + b.width <= crop.x + 0.01 || b.x >= crop.x + crop.width - 0.01)
+        }
         let facesIn = (f?.faces ?? []).allSatisfy {
-            $0.box.x >= crop.x - 0.01 && $0.box.y >= crop.y - 0.01 &&
-            $0.box.x + $0.box.width <= crop.x + crop.width + 0.01 && $0.box.y + $0.box.height <= crop.y + crop.height + 0.01
+            outside($0.box) || ($0.box.x >= crop.x - 0.01 && $0.box.y >= crop.y - 0.01 &&
+            $0.box.x + $0.box.width <= crop.x + crop.width + 0.01 && $0.box.y + $0.box.height <= crop.y + crop.height + 0.01)
         }
         let peopleIn = significantPeople(f).allSatisfy { h in
+            if outside(h) { return true }
             let cutLeft = max(0, crop.x - h.x), cutRight = max(0, (h.x + h.width) - (crop.x + crop.width))
             let visibleTop = max(h.y, crop.y), visibleBottom = min(h.y + h.height, crop.y + crop.height)
             return cutLeft <= 0.12 * h.width && cutRight <= 0.12 * h.width

@@ -1,0 +1,24 @@
+[
+  {
+    "runID": "20261113-033641-c84275",
+    "option": "c2",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [],
+    "note": "faces are flatteing and last slide is mid",
+    "rater": "owner",
+    "decidedAt": "2026-11-13T09:58:24Z",
+    "criticCost": 0.40726383447647085
+  },
+  {
+    "runID": "20261113-033641-c84275",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": "maybe last slide is mid/needed zoom",
+    "rater": "owner",
+    "decidedAt": "2026-11-13T09:58:46Z",
+    "criticCost": 0.3791029143333434
+  }
+]

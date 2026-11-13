@@ -49,6 +49,7 @@ public enum PageSearch {
         var score = 0.0
         var whiteCards = 0
         var slides = 0
+        var bridges = 0
         /// Slides over the limit already charged, from the fewest slides the rest could take.
         var overage = 0
         var pathKey = ""
@@ -424,6 +425,9 @@ public enum PageSearch {
                     result.append(candidate.step, key: candidate.key)
                     result.used.formUnion(ids)
                     result.slides += page.slideCount
+                    let bridged = fit.placed.filter { page.expandedSlots[$0.slotIndex].frame.width > 1.01 }.count
+                    result.bridges += bridged
+                    result.score -= PageScore.extraBridge * Double(max(0, result.bridges - max(PageScore.freeBridges, state.bridges)))
                     charge(&result, needed: max(0, stillNeeded - ids.count))
                     result.score += page.familyID == "layouts" ? PageScore.gridPage : PageScore.authoredPage
                     if let previous = state.steps.last?.pageID.flatMap({ byID[$0] }),

@@ -1,0 +1,24 @@
+[
+  {
+    "runID": "20261113-033641-b46be6",
+    "option": "c2",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": "but too many photos split",
+    "rater": "owner",
+    "decidedAt": "2026-11-13T09:59:43Z",
+    "criticCost": 0.08222617149353029
+  },
+  {
+    "runID": "20261113-033641-b46be6",
+    "option": "c1",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-13T10:00:15Z",
+    "criticCost": 0.11389654159545895
+  }
+]

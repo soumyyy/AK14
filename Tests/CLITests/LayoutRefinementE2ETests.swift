@@ -272,6 +272,26 @@ import CoreText
         #expect(old.exposure == 0.2 && old.straighten == 0)
     }
 
+    /// A small family group in the middle of a wide sea shot, with someone standing apart at the
+    /// left edge, fills an edge-to-edge slide by cropping to the group (the owner said the floated
+    /// version "needed zoom"). The bystander may leave the frame whole, never cut in half.
+    @Test func wideGroupShotZoomsToTheGroupAndDropsABystanderWhole() throws {
+        let library = try StylePackLoader.loadDesignedPages()
+        let record = photo("beach", aspect: 4.0 / 3)
+        var f = PhotoFeatures(assetID: record.assetID, analyzerVersion: "fixture")
+        f.faces = [0.038, 0.413, 0.458].map { FaceRegion(box: UnitRect(x: $0, y: 0.47, width: 0.026, height: 0.035), captureQuality: 0.2) }
+        f.humans = [0.001, 0.384, 0.446, 0.523, 0.589].map { UnitRect(x: $0, y: 0.45, width: 0.07, height: 0.17) }
+        f.salientRegions = [UnitRect(x: 0.26, y: 0.25, width: 0.71, height: 0.45)]
+        let ctx = CompositionContext(aspect: .portrait4x5, photos: [record.assetID: record], features: [record.assetID: f],
+            triage: [:], flagged: [], sequenceIntent: [:], stylePack: try StylePackLoader.load(), maxSlides: nil,
+            exactSet: true, pages: library.sets)
+        #expect(PageSearch.fillsEdge(record.assetID, context: ctx))
+        let group = try #require(CropPlanner.mainGroup(f))
+        #expect(group.lowerBound > 0.3 && group.upperBound < 0.7)
+        #expect(CropPlanner.facesFit(f, crop: UnitRect(x: 0.25, y: 0, width: 0.6, height: 1)))
+        #expect(!CropPlanner.facesFit(f, crop: UnitRect(x: 0.05, y: 0, width: 0.6, height: 1)))
+    }
+
     @Test func groundToneTakesThePhotosHueAndStaysDark() throws {
         func solid(_ r: Double, _ g: Double, _ b: Double) throws -> CGImage {
             let ctx = try #require(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
