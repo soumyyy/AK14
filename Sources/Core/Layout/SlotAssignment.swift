@@ -45,13 +45,19 @@ public enum SlotAssignment {
         // survive whole (the sea around a family is not the subject). The owner asked for a
         // small beach group to be zoomed in rather than floated on paper (2026-11-13).
         let subjectKept: Bool = {
-            guard let group = CropPlanner.mainGroup(f) else { return true }
+            // Several people but no face found: the detector has lost the group (it missed people
+            // lying in the water at both sides of a sea group, 2026-11-14), so no hard crop.
+            guard let group = CropPlanner.mainGroup(f) else { return (f?.humans.filter { $0.height >= 0.1 }.count ?? 0) < 2 }
             return group.lowerBound >= crop.x - 0.01 && group.upperBound <= crop.x + crop.width + 0.01
         }()
         let floor = fullSlide && subjectKept ? edgeCropFloor : cropFloor
         // Edge to edge, a seam never crosses a person: the owner rejected a bridged group (2026-11-12).
         if page.familyID == PageSearch.edgeFamily, slot.frame.width > 1.01,
            PageSearch.seamCutsPerson(frame: slot.frame, crop: crop, features: f) { return (infeasible, crop) }
+        // Edge to edge, the side of the crop is a cut like a seam: it never runs through anyone
+        // (the owner marked a sea group cropped through the people at both sides, 2026-11-14).
+        if fullSlide, (crop.x > 0.01 && CropPlanner.cutsPerson(atX: crop.x, f))
+            || (crop.x + crop.width < 0.99 && CropPlanner.cutsPerson(atX: crop.x + crop.width, f)) { return (infeasible, crop) }
         guard kept >= floor, CropPlanner.facesFit(f, crop: crop),
               !TemplateVocabulary.subjectCrossesSeam(features: f, crop: crop, slot: slot.frame) else { return (infeasible, crop) }
         var cost = 1 - kept

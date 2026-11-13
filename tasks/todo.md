@@ -567,3 +567,12 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - [x] PageSearch: looks <= 2 is never required; a moment of only such frames leaves while 5 remain; a weak last photo costs 6.
 ### Review
 - Recomposed copy (runs25/r25t): c2 now ends on the sea group (7 slides); contract clean. Suite 211 of 212 (timing guard), iOS build ok.
+
+## Crops through people (2026-11-14)
+- r25t c1 almost (slide 9: sea group cropped through people at both sides); r24o c2 no (slide 3, "bad crop": boy under a tree, face at the bottom edge, looks 2).
+- Cause: Vision found 4 standing people and no faces in the sea group, missing those lying in the water.
+- [x] A full-slide crop edge may not cut a person (same test as a seam).
+- [x] Several people but no face found: no hard crop.
+- [x] A group counts as filling only a single slide, never a split, so a group that cannot fill leaves.
+### Review
+- runs26 (r26t, r26o): sea group and the boy under the tree are out; trip contract clean; no-brief options share 67%. Suite 211 of 212 (timing guard), iOS build ok.

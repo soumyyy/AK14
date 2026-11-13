@@ -99,7 +99,10 @@ public enum PageSearch {
     /// two or three without a seam through a person. A wide group line-up is not: it can only run
     /// small across the middle of a plain slide. The planner is told, so it can prefer a tall frame.
     public static func fillsEdge(_ id: AssetID, context: CompositionContext) -> Bool {
-        let pages = context.pages.filter { $0.familyID == edgeFamily && $0.aspect == context.aspect }
+        // A group never splits across slides, so for a group only a single slide counts.
+        let group = context.triage[id]?.tags.contains("group") == true
+        let pages = context.pages.filter { $0.familyID == edgeFamily && $0.aspect == context.aspect
+            && (!group || ($0.expandedSlots.first?.frame.width ?? 0) <= 1.01) }
         guard context.photos[id] != nil, !pages.isEmpty else { return true }
         return pages.contains { page in
             guard let slot = page.expandedSlots.first else { return false }

@@ -1,0 +1,19 @@
+[
+  {
+    "runID": "20261113-211607-d4edf2",
+    "option": "c2",
+    "stage": "after",
+    "rating": "no",
+    "tags": [
+      "bad-crop",
+      "order"
+    ],
+    "note": "bad crop",
+    "rater": "owner",
+    "decidedAt": "2026-11-13T21:41:34Z",
+    "criticCost": 0.1950826871395111,
+    "offSlides": [
+      3
+    ]
+  }
+]
