@@ -49,7 +49,10 @@ public enum PageSearch {
         var score = 0.0
         var whiteCards = 0
         var slides = 0
-        var bridges = 0
+        /// The last two photos placed, for the run-of-pictures check.
+        var previous: AssetID?, beforePrevious: AssetID?
+        /// True when the last page ended on a photo split across two slides.
+        var endsSplit = false
         /// Slides over the limit already charged, from the fewest slides the rest could take.
         var overage = 0
         var pathKey = ""
@@ -235,6 +238,12 @@ public enum PageSearch {
             }
         }
         var cache: [String: SlotAssignment.Result] = [:]
+        // Each photo's feel, worked out once: the search compares pairs many thousands of times.
+        let feels = Dictionary(uniqueKeysWithValues: Set(moments.flatMap(\.photos) + direction.orderedAssetIDs + direction.coverCandidates).map { ($0, Self.feel($0, context: context)) })
+        func sameFeel(_ a: AssetID?, _ b: AssetID) -> Bool {
+            guard let a, let x = feels[a], let y = feels[b] else { return false }
+            return x.matches(y)
+        }
         var failedAssignments: Set<String> = []
         var titleCache: [String: Bool] = [:]
         var candidateCache: [CandidateKey: [Candidate]] = [:]
@@ -425,9 +434,20 @@ public enum PageSearch {
                     result.append(candidate.step, key: candidate.key)
                     result.used.formUnion(ids)
                     result.slides += page.slideCount
-                    let bridged = fit.placed.filter { page.expandedSlots[$0.slotIndex].frame.width > 1.01 }.count
-                    result.bridges += bridged
-                    result.score -= PageScore.extraBridge * Double(max(0, result.bridges - max(PageScore.freeBridges, state.bridges)))
+                    // A photo that reads like the one before (same kind of picture, same tone) makes
+                    // the post monotonous; each further photo in the run costs more.
+                    for id in ids {
+                        let run = sameFeel(result.previous, id) ? (sameFeel(result.beforePrevious, id) ? 2 : 1) : 0
+                        result.score -= PageScore.sameFeel * Double(run)
+                        result.beforePrevious = result.previous; result.previous = id
+                    }
+                    // Two split photos back to back are four slides of one rhythm.
+                    let splits = fit.placed.filter { page.expandedSlots[$0.slotIndex].frame.width > 1.01 }
+                    if state.endsSplit, let first = fit.placed.min(by: { page.expandedSlots[$0.slotIndex].frame.x < page.expandedSlots[$1.slotIndex].frame.x }),
+                       splits.contains(where: { $0.slotIndex == first.slotIndex }) { result.score -= PageScore.sameFeel }
+                    if let last = fit.placed.max(by: { page.expandedSlots[$0.slotIndex].frame.x < page.expandedSlots[$1.slotIndex].frame.x }) {
+                        result.endsSplit = page.expandedSlots[last.slotIndex].frame.width > 1.01
+                    }
                     charge(&result, needed: max(0, stillNeeded - ids.count))
                     result.score += page.familyID == "layouts" ? PageScore.gridPage : PageScore.authoredPage
                     if let previous = state.steps.last?.pageID.flatMap({ byID[$0] }),
@@ -679,6 +699,26 @@ public enum PageSearch {
 
     /// Geometry, rather than catalogue id, identifies repeated authored pages.
     /// A close photo of a thing (food, a drink, a detail): it reads on one slide, never across two.
+    /// True when two photos read as the same picture in sequence: the same kind (people, a
+    /// detail or a view) in the same overall tone. The owner judges a post by whether its run of
+    /// pictures is monotonous, not by how many are split across slides (2026-11-13).
+    struct Feel {
+        /// 0 people, 1 a detail, 2 a view.
+        let kind: Int
+        let color: ColorProfile?
+        func matches(_ other: Feel) -> Bool {
+            guard kind == other.kind, let x = color, let y = other.color else { return false }
+            let dl = x.l - y.l, da = x.a - y.a, db = x.b - y.b
+            return (dl * dl + da * da + db * db).squareRoot() < PageScore.sameToneDelta
+        }
+    }
+
+    static func feel(_ id: AssetID, context: CompositionContext) -> Feel {
+        let kind = context.features[id]?.faces.contains(where: { $0.box.height >= 0.04 }) == true ? 0
+            : isDetail(id, context: context) ? 1 : 2
+        return Feel(kind: kind, color: context.features[id]?.color)
+    }
+
     static func isDetail(_ id: AssetID, context: CompositionContext) -> Bool {
         let tags = Set(context.triage[id]?.tags ?? [])
         if !tags.isDisjoint(with: ["food", "drink", "detail"]) { return true }

@@ -40,6 +40,8 @@ enum TasteCommand {
         var rater: String
         var decidedAt: Date
         var criticCost: Double?
+        /// Slides the rater marked as off, 1-based. Absent in files rated before 2026-11-13.
+        var offSlides: [Int]?
     }
 
     /// One blind A/B pick between two reviews of the same option (`a`/`b` name the review folders).
@@ -92,6 +94,7 @@ enum TasteCommand {
     static func page(directory: URL, rater: String) throws -> URL {
         struct Card: Encodable {
             var runID: String, run: Int, option: String, stage: String, sheet: String, criticSheet: String, cost: Double
+            var slides: Int
             var findings: [String], others: [String]
         }
         let reviews = try JSONCoding.decoder.decode([RunReview].self, from: Data(contentsOf: directory.appending(path: "taste.json")))
@@ -112,10 +115,11 @@ enum TasteCommand {
                     && !(stage == "before" && unchanged(option, in: review.after))
                     && !verdicts.contains(where: { $0.runID == review.runID && $0.option == option.option && $0.stage == stage && $0.rater == rater }) {
                     let others = verdicts.filter { $0.runID == review.runID && $0.option == option.option && $0.stage == stage && $0.rater != rater }
-                        .map { v in "\(v.rater): \(v.rating)" + (v.tags.isEmpty ? "" : " (\(v.tags.joined(separator: ", ")))") + (v.note.map { ". \($0)" } ?? "") }
+                        .map { v in "\(v.rater): \(v.rating)" + (v.tags.isEmpty ? "" : " (\(v.tags.joined(separator: ", ")))")
+                        + (v.offSlides.map { $0.isEmpty ? "" : ", slides \($0.map(String.init).joined(separator: ", ")) off" } ?? "") + (v.note.map { ". \($0)" } ?? "") }
                     cards.append(Card(runID: review.runID, run: number + 1, option: option.option, stage: stage,
                                       sheet: option.sheet, criticSheet: String(option.sheet.dropLast(4)) + ".critic.jpg",
-                                      cost: option.cost,
+                                      cost: option.cost, slides: option.slides,
                                       findings: option.findings.map { "Slide \($0.slide + 1): \($0.detail)" }, others: others))
                 }
             }

@@ -536,3 +536,13 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Re-laid-out copies (runs22, reviews r22o/r22t): the beach group closer now fills its slide; trip c2 has 2 split photos instead of 4. No-brief contract clean.
 - Still open: tea-garden selfie with faces at both edges floats on paper; the two trip options share 73% of photos.
 - Suite 211 of 212 (timing guard, load only). Fable 5.2 review of the engine running in a delegate.
+
+## Run of pictures, not split count (2026-11-13)
+- Owner: the number of split photos does not matter; a monotonous run of pictures does. The rate page may ask which slide is off.
+- [x] Rate page: "Slides that are off" toggles per sheet, saved as `offSlides` (older files still import).
+- [x] Bridge cap removed. Each photo that reads like the previous one (same kind: people/detail/view, mean Lab within 10) costs 1.5 per photo already in the run; a split straight after a split costs 1.5.
+- [x] Feels computed once per search (timing guard 0.76 s alone).
+
+### Review
+- runs23 / r23t: trip c2 alternates splits with single slides (3 splits, none adjacent). No-brief options unchanged and clean.
+- Suite 211 of 212 (timing guard under load). Fable 5.2 review: docs/superpowers/specs/2026-11-13-taste-engine-review.md.

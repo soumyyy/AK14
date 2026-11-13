@@ -20,9 +20,10 @@ enum PageScore {
     /// A plate, a dish or a small detail spread across two slides. The owner marked the last two
     /// slides "not really aesthetic" when a half-eaten meal was bridged (d0fe41 c2, 3c0f61 c1).
     static let bridgedDetail = 14.0
-    /// Photos split across two slides beyond the first two. The owner liked a 13-slide trip but
-    /// said "too many photos split" with four bridges (b46be6 c2, 2026-11-13).
-    static let freeBridges = 2, extraBridge = 3.0
+    /// A photo that reads like the previous one (same kind, mean Lab colour within the delta), per
+    /// photo already in the run. The owner said the number of split photos does not matter, a
+    /// monotonous run does (b46be6 c2 "too many photos split": four misty views in a row).
+    static let sameFeel = 1.5, sameToneDelta = 10.0
     /// A lone card that needs a toned ground: fine, but a full page, bridge or pair reads stronger.
     static let tonedCard = 0.6
     static let whiteCard = 5.0

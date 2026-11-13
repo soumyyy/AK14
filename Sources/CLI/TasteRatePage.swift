@@ -43,6 +43,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tags{display:flex;flex-wrap:wrap;gap:8px;padding:10px 28px}
 .tag{background:none;border:1px solid var(--line);border-radius:999px;padding:5px 13px;color:var(--muted);font-size:14px}
 .tag.on{border-color:var(--ink);color:var(--ink);background:rgba(255,255,255,.08)}
+.off{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 28px 0;color:var(--muted);font-size:14px}
+.off button{min-width:34px;background:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:var(--muted)}
+.off button.on{border-color:var(--no);color:var(--ink)}
 .note{padding:4px 28px}
 textarea{width:min(100%,72ch);min-height:2.6em;resize:vertical}
 nav{display:flex;gap:12px;align-items:center;padding:14px 28px 36px;flex-wrap:wrap}
@@ -68,6 +71,7 @@ nav{display:flex;gap:12px;align-items:center;padding:14px 28px 36px;flex-wrap:wr
   <button class="mark almost" data-rating="almost">Almost<kbd>2</kbd></button>
   <button class="mark no" data-rating="no">No<kbd>3</kbd></button>
 </div>
+<div class="off" id="off" role="group" aria-label="Which slides are off"></div>
 <div class="tags" id="tags" aria-label="What is wrong"></div>
 <div class="note"><textarea id="note" placeholder="Anything else (optional)"></textarea></div>
 <nav>
@@ -85,6 +89,9 @@ const ck=c=>c.runID+'|'+c.option+'|'+c.stage;
 const save=()=>localStorage.setItem(key,JSON.stringify(st));
 const iso=()=>new Date().toISOString().replace(/\.\d{3}Z$/,'Z');
 const markOf=c=>st.marks[ck(c)]||(st.marks[ck(c)]={tags:[],note:''});
+function drawOff(c,m){const box=$('#off');box.textContent='Slides that are off:';
+  for(let n=1;n<=c.slides;n++){const b=document.createElement('button');b.textContent=n;const on=(m.off||[]).includes(n);b.className=on?'on':'';b.setAttribute('aria-pressed',on);
+    b.addEventListener('click',()=>{const k=markOf(cards[st.i]);const o=k.off||[];k.off=o.includes(n)?o.filter(x=>x!==n):[...o,n].sort((x,y)=>x-y);save();render()});box.append(b)}}
 const esc=s=>s.replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 for(const [i] of cards.entries()){const b=document.createElement('button');b.title='Sheet '+(i+1);b.addEventListener('click',()=>go(i-st.i));$('#strip').append(b)}
@@ -101,6 +108,7 @@ function render(){
   document.body.classList.toggle('revealed',st.revealed);
   $('#revealButton').textContent=st.revealed?'Hide critic and other ratings':'Show critic and other ratings';
   for(const b of document.querySelectorAll('.mark')){const on=m.rating===b.dataset.rating;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  drawOff(c,m);
   for(const b of document.querySelectorAll('.tag')){const on=m.tags.includes(b.dataset.tag);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   if(document.activeElement!==$('#note'))$('#note').value=m.note||'';
   [...$('#strip').children].forEach((b,i)=>{const r=(st.marks[ck(cards[i])]||{}).rating;b.className=(r||'')+(i===st.i?' current':'')});
@@ -118,7 +126,7 @@ $('#revealButton').addEventListener('click',()=>{st.revealed=!st.revealed;save()
 $('#download').addEventListener('click',()=>{
   const rater=(st.rater||'').trim().replace(/[^A-Za-z0-9_-]/g,'')||'owner';
   const out=cards.filter(c=>(st.marks[ck(c)]||{}).rating).map(c=>{const m=st.marks[ck(c)];
-    return {runID:c.runID,option:c.option,stage:c.stage,rating:m.rating,tags:m.tags,note:(m.note||'').trim()||null,rater,decidedAt:m.decidedAt||iso(),criticCost:c.cost}});
+    return {runID:c.runID,option:c.option,stage:c.stage,rating:m.rating,tags:m.tags,note:(m.note||'').trim()||null,rater,decidedAt:m.decidedAt||iso(),criticCost:c.cost,offSlides:m.off||[]}});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
   a.download='verdicts-'+rater+'.json';a.click();URL.revokeObjectURL(a.href)});
 document.addEventListener('keydown',e=>{

@@ -90,12 +90,13 @@ import TestSupport
         #expect(!page.contains("sheets\\/after-\(CarouselPlan.baselineID)") && !page.contains("sheets/after-\(CarouselPlan.baselineID)"))
         #expect(page.contains("claude: almost"), "other raters' verdicts are available behind the reveal")
         #expect(!page.contains("__DATA__"))
+        #expect(page.contains("Slides that are off") && page.contains(#""slides":"#), "the rater can mark which slides are off")
 
         // What the page downloads: millisecond-free ISO dates and a null note when none was written.
         let download = out.appending(path: "verdicts-owner.json")
         func writeDownload(_ rating: String) throws {
             let items = designed.map { option in
-                #"{"runID":"\#(run)","option":"\#(option)","stage":"after","rating":"\#(rating)","tags":["weak-cover"],"note":null,"rater":"owner","decidedAt":"2026-11-05T08:00:00Z","criticCost":1.5}"#
+                #"{"runID":"\#(run)","option":"\#(option)","stage":"after","rating":"\#(rating)","tags":["weak-cover"],"note":null,"rater":"owner","decidedAt":"2026-11-05T08:00:00Z","criticCost":1.5\#(rating == "yes" ? #","offSlides":[2]"# : "")}"#
             }
             try Data("[\(items.joined(separator: ","))]".utf8).write(to: download)
         }
@@ -103,6 +104,8 @@ import TestSupport
         #expect(try TasteCommand.importVerdicts(directory: out, file: download) == designed.count)
         try writeDownload("yes")
         _ = try TasteCommand.importVerdicts(directory: out, file: download)
+        // Ratings saved before slides could be marked still import; new ones keep the marked slides.
+        #expect(try String(contentsOf: out.appending(path: "verdicts.json"), encoding: .utf8).contains("offSlides"))
         let owner = try TasteCommand.summary(directory: out, rater: "owner")
         #expect(owner.contains("after: \(designed.count) designed options · yes \(designed.count) · almost 0 · no 0"),
                 "re-importing replaces the owner's earlier marks")
