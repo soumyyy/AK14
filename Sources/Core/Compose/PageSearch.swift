@@ -88,6 +88,21 @@ public enum PageSearch {
     /// hand-made carousels built this way better than every card-on-paper option (proto-1,
     /// 2026-11-12), so it is ranked first, takes no shared card pages, and any option may use it.
     public static let edgeFamily = "edge"
+    /// Photos an edge option keeps before a moment that can only run small may be left out.
+    static let minimumEdgePhotos = 5
+
+    /// True when the photo can be shown whole on an edge page: filling one slide or bridged across
+    /// two or three without a seam through a person. A wide group line-up is not: it can only run
+    /// small across the middle of a plain slide. The planner is told, so it can prefer a tall frame.
+    public static func fillsEdge(_ id: AssetID, context: CompositionContext) -> Bool {
+        let pages = context.pages.filter { $0.familyID == edgeFamily && $0.aspect == context.aspect }
+        guard context.photos[id] != nil, !pages.isEmpty else { return true }
+        return pages.contains { page in
+            guard let slot = page.expandedSlots.first else { return false }
+            return SlotAssignment.pair(id, slot, page: page, isHero: true, largestArea: slot.frame.width * slot.frame.height,
+                                       records: context.photos, features: context.features).cost < SlotAssignment.infeasible
+        }
+    }
 
     /// Ranks fitting families with a cover-capable single page first; returns at most four.
     public static func candidateFamilies(_ pages: [DesignedSet], photos: [AssetID], context: CompositionContext,
@@ -101,7 +116,8 @@ public enum PageSearch {
                 let slots = page.expandedSlots
                 return !slots.isEmpty && slots.allSatisfy { shapes.contains(ShapeClass.of(aspect: $0.aspect)) }
             }.count
-            return (family, count, pages.contains { $0.slideCount == 1 && $0.coverCapable == true })
+            // Edge pages crop any photo to the slide, so their slot shapes need not match the photos'.
+            return (family, family == edgeFamily ? max(count, 1) : count, pages.contains { $0.slideCount == 1 && $0.coverCapable == true })
         }
         let fitting = ranked.filter { !sharedFamilies.contains($0.family) && $0.count > 0 }
         let sorted = fitting.sorted {
@@ -130,6 +146,18 @@ public enum PageSearch {
             moments = direction.orderedAssetIDs.map {
                 .init(label: "", photos: [$0], mustInclude: [$0], size: "1")
             }
+        }
+        if family == edgeFamily, !context.exactSet, !context.keepOrder {
+            // A required photo that can only run small yields to an alternative of its moment
+            // that fills the slide; it stays required when it is the moment's only frame.
+            for index in moments.indices {
+                let small = Set(moments[index].photos.filter { !fillsEdge($0, context: context) })
+                guard !small.isEmpty, moments[index].photos.contains(where: { !small.contains($0) }) else { continue }
+                moments[index].mustInclude.removeAll(where: small.contains)
+            }
+            // A moment that can only run small is left out while the rest still make a post.
+            let whole = moments.filter { $0.photos.contains { fillsEdge($0, context: context) } }
+            if whole.count < moments.count, whole.flatMap(\.photos).count >= minimumEdgePhotos { moments = whole }
         }
         let photos = moments.flatMap(\.photos)
         guard let firstPhoto = photos.first else { return [] }
@@ -442,7 +470,12 @@ public enum PageSearch {
                         let previousPhotos = state.steps.last?.photos ?? []
                         for (index, photo) in ids.enumerated() {
                             guard let twins = lookalikes[photo] else { continue }
-                            if ids[..<index].contains(where: twins.contains) || previousPhotos.contains(where: twins.contains) {
+                            if page.familyID == edgeFamily {
+                                // One photo per slide shows a second frame of a scene as the same picture twice.
+                                if !twins.isDisjoint(with: state.used) || ids[..<index].contains(where: twins.contains) {
+                                    result.score -= PageScore.lookalikeEdge
+                                }
+                            } else if ids[..<index].contains(where: twins.contains) || previousPhotos.contains(where: twins.contains) {
                                 result.score -= PageScore.lookalikeNext
                             }
                             else if !twins.isDisjoint(with: state.used) { result.score -= PageScore.lookalikeLater }

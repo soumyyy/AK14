@@ -303,6 +303,8 @@ public enum TemplateVocabulary {
     /// the title remains an editable document text element on both the template and primitive paths.
     static func addCoverTitleIfNeeded(to slides: inout [ResolvedSlide], plan: CarouselPlan, context: LayoutContext) {
         guard let first = slides.indices.first else { return }
+        // A personal post edge to edge carries no words on its photos; the caption says the rest.
+        if slides[first].variant?.hasPrefix("template.ak14-edge") == true || plan.slides.first?.placement?.pageID.hasPrefix("ak14-edge") == true { return }
         guard let title = storyTitle(plan: plan, context: context,
                                      cover: slides[first].elements.first { $0.kind == .photo }?.assetID) else { return }
         for index in slides.indices where index != first {

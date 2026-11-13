@@ -60,3 +60,9 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 - After 54 ratings the owner said none of the outputs had been impressive. Each "no" had become a rule that removed the thing complained about; nothing pushed toward what a good post looks like.
 - Rule: before adding another rule, render a hand-made ceiling from the same roll (`.ak14-cache/taste/proto-1`). If the hand-made version beats the engine, the gap is in what the engine aims for (photo choice, layout), not in a missing ban.
 - Rule: check the brief against the roll. "The wedding day" had about 8 snapshots in a 458-photo roll whose strong material was the misty hills; no layout fixes a thin pool.
+
+## 2026-11-13: a family filter can hide a new family
+
+- The edge family existed, but every all-landscape direction fell back to card pages because `candidateFamilies` keeps only families with a slot shaped like the photos. Nothing warned.
+- Rule: when adding a family or page kind, print which families each option searched (not only which it used) on a real run before judging the output.
+- Rule: never drop or renumber options in the composer; stored edits and recomposition key on option ids. Report a repeat instead.

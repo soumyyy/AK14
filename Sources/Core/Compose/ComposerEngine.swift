@@ -48,6 +48,8 @@ public enum ComposerEngine {
     static let tasteCandidates = 8
     /// Cost of an option sharing all its photos with an option already kept (Jaccard 1.0).
     static let optionOverlap = 3.0
+    /// Photo overlap (Jaccard) above which two designed options count as one option twice (taste contract).
+    public static let maximumOptionOverlap = 0.5
 
     public struct Composition: Sendable {
         public var plan: CarouselPlan

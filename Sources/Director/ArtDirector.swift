@@ -376,6 +376,9 @@ public struct ArtDirector: Sendable {
                 if !t.safety.isEmpty { line += ", SAFETY \(t.safety.joined(separator: " "))" }
             }
             if !card.localFlags.isEmpty { line += " | SAFETY \(card.localFlags.joined(separator: " ")) (never use as a cover)" }
+            if !PageSearch.fillsEdge(id, context: input.composition) {
+                line += " | SHOWS SMALL: too wide to fill a slide or cross one without cutting a person"
+            }
             content.append(.text(line))
             if imageIDs.contains(id), let jpeg = card.planningJPEG {
                 content.append(.image(jpeg: jpeg, assetID: id, detail: PlannerExperiment.detail))

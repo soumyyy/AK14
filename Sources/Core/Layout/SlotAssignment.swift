@@ -44,6 +44,9 @@ public enum SlotAssignment {
         // A wide plate or view keeps its centre; with people, the main subject must survive whole.
         let subjectKept = (f?.faces.isEmpty ?? true) || CropPlanner.salientRetention(f, crop: crop) >= 0.85
         let floor = fullSlide && subjectKept ? edgeCropFloor : cropFloor
+        // Edge to edge, a seam never crosses a person: the owner rejected a bridged group (2026-11-12).
+        if page.familyID == PageSearch.edgeFamily, slot.frame.width > 1.01,
+           PageSearch.seamCutsPerson(frame: slot.frame, crop: crop, features: f) { return (infeasible, crop) }
         guard kept >= floor, CropPlanner.facesFit(f, crop: crop),
               !TemplateVocabulary.subjectCrossesSeam(features: f, crop: crop, slot: slot.frame) else { return (infeasible, crop) }
         var cost = 1 - kept

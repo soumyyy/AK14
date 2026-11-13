@@ -28,6 +28,9 @@ enum PageScore {
     static let slideCountMiss = 0.5, slideOverLimit = 12.0
     /// A photo that looks like one on the same or previous page, or anywhere earlier in the carousel.
     static let lookalikeNext = 2.0, lookalikeLater = 0.8
+    /// Edge to edge, a lookalike anywhere in the post: more than a white card, so a moment shows
+    /// one frame rather than two of the same line-up.
+    static let lookalikeEdge = 6.0
     /// A fallback opener the planner did not suggest, and how many fallbacks compete.
     static let unplannedCover = 1.5, coverOpeners = 6
     /// Each step down the planner's cover ranking.

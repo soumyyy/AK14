@@ -238,6 +238,29 @@ the same photos. Not rated.
 Known gaps: wide group photos still sit on a band of paper; options under one brief share most
 photos; the cover title is still drawn on an edge cover.
 
+### Goal: the research contract on both standing briefs (c19-c20, 2026-11-13)
+
+Goal set without the owner's ratings: on the IMG roll, with no brief and with "The wedding day.",
+every designed option passes the contract, now including four research rules (every slide edge to
+edge, no text on photo slides, 5-10 slides, two options share at most half their photos), and at
+least one option per brief stands beside the hand-made proto-1.
+
+| Found | Fix |
+|---|---|
+| Edge never offered when every photo was landscape: the family filter matched slot shapes | `candidateFamilies` counts edge as fitting any photos (it crops) |
+| Cover title re-added by the final resolver, in a script face | `addCoverTitleIfNeeded` returns on edge covers |
+| A seam through people allowed by assignment, charged only by the critic | Edge bridges are infeasible when `seamCutsPerson` |
+| Two frames of one line-up on neighbouring slides | Edge lookalike anywhere in the post costs 6 (above a white card) |
+| Planner could not know which photos run small | `PageSearch.fillsEdge` marks them SHOWS SMALL in the planner notes (planner v15) |
+| Planner still made a SHOWS SMALL photo a moment of its own | Edge search drops that moment while 5+ photos remain |
+| Options repeating each other | Planner v15: directions share at most half their photos; the contract checks it. Dropping a repeat in the composer was tried and reverted: it renumbers options and breaks stored edits |
+
+Result (runs20 recomposed, `.ak14-cache/taste/r20o`, `r20w`): no brief 0 broken rules; wedding
+1 (the stage line-up runs small: it is the moment's only frame and the wedding has 5 photos).
+No-brief c1 opens on a girl looking into the mist and closes on the misty forest across two
+slides; it stands beside proto-1. The wedding's strongest-story option holds; the wedding itself is
+limited by its pool.
+
 ## 12. Not built
 
 - A fitted preference scorer: 9 rated options still have layouts; that is too few to fit.

@@ -501,3 +501,16 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Suite 211 of 211 (timing guard passes alone); iOS device build succeeded.
 - c18 wedding brief: brief judged thin (0 good-looking wedding frames, 50 elsewhere); c2 "Tea hills".
 - c16 no brief: misty hills edge to edge. Neither rated yet.
+
+## Goal: research contract on both briefs (2026-11-13)
+
+- [x] Contract: edge to edge, no text, 5-10 slides, options share at most half their photos
+- [x] Edge for all-landscape directions; no cover title on edge; no seam through people
+- [x] Lookalikes, SHOWS SMALL planner notes, small-only moments dropped (planner v15)
+- [x] Real runs (runs19, runs20) and recomposition
+
+### Review
+
+- No brief: 0 broken rules. Wedding: 1 (stage line-up runs small; only frame of its moment).
+- Option-drop in the composer reverted (renumbered stored options).
+- Suite 210 of 211 (timing guard passes alone); iOS device build succeeded.
