@@ -180,8 +180,14 @@ public enum PageSearch {
             func weak(_ id: AssetID) -> Bool { (context.triage[id]?.visualValue ?? 3) <= 2 }
             var optional = moments
             for index in optional.indices { optional[index].mustInclude.removeAll(where: weak) }
-            let kept = optional.filter { $0.photos.contains { !weak($0) } }
-            moments = kept.flatMap(\.photos).count >= minimumEdgePhotos ? kept : optional
+            // A weak frame also leaves a moment that has a better one, so the search cannot pick
+            // it over its alternative (owner marked the fog portrait off, d4edf2 c2).
+            var better = optional
+            for index in better.indices where better[index].photos.contains(where: { !weak($0) }) {
+                better[index].photos.removeAll(where: weak)
+            }
+            let kept = better.filter { $0.photos.contains { !weak($0) } }
+            moments = [kept, better, optional].first { $0.flatMap(\.photos).count >= minimumEdgePhotos } ?? optional
         }
         let photos = moments.flatMap(\.photos)
         guard let firstPhoto = photos.first else { return [] }

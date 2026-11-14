@@ -585,3 +585,13 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 ### Review
 - Fresh run runs27 (b0c036) with v9: the porch man still scored 3 and the fog woman 4; the fog woman is still in c1. Triage sees low-detail thumbnails and does not apply framing rules, so the prompt change was reverted.
 - Next (proposed, not started): Vision body-pose joints to detect a person cut at the knees or shins by the frame, as a deterministic feature.
+
+## Framing check experiment (2026-11-14)
+- Fable spec and experiment: docs/superpowers/specs/2026-11-14-framing-quality.md (section 7). $0.07. No arm passed as pre-registered; arm 4 (one photo at 768 px, closed questions plus device facts) with dead space counted anywhere catches both marked photos, flags 1 accepted (arcade ride). Post hoc, awaiting the owner's A/B rating.
+- Owner: exact picks are left alone; for a bunch, keep flawed photos off the front and the end; never show a reason.
+- [x] PageSearch: a looks-2 frame leaves a moment that has a better frame (fallbacks keep at least 5 photos).
+- [ ] Framing check stage in the app: only if r29 is preferred and nothing is marked.
+- [ ] Body pose and same-pose cost (distinctive poses only, 18 degrees).
+### Review
+- runs29 (copy of runs26 with arm-4 verdicts applied, recomposed): porch man and fog woman gone; trip c1 lost the arcade ride; trip contract clean; no-brief options share 78% (was 67%). Rate pages r29t, r29o.
+- Suite 211 of 212: the timing guard measures 1.06 s alone, and 1.17 s without this change, so this change did not cause it. iOS device build ok.

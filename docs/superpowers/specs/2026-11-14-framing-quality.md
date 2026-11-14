@@ -1,19 +1,22 @@
 # Framing quality: catching photos that are badly framed in the original
 
-Status: proposal (2026-11-14). Follows `2026-11-13-taste-engine-review.md`. No source changed.
+Status: proposal (2026-11-14), experiment run the same day. Follows
+`2026-11-13-taste-engine-review.md`. No source changed. **Read section 7 first: the experiment
+did not pass as written, and it changes the rule in 3.3 and the pose test in 3.4.**
 
 Probe scripts and their output are in the session scratchpad
 (`/private/tmp/claude-501/-Users-soumya-Developer-AK14/0bb19bf3-cd07-463b-8ab2-1e584e4e2609/scratchpad`:
 `probe/main.swift`, `metrics.py`, `labels.json`, `metrics.json`). They are throwaway; section 5
-says what to keep. No model call was made for this document and no owner rating exists for
-anything proposed here.
+says what to keep. Sections 1 to 6 were written before any model call. Section 7 holds the
+experiment results. No owner rating exists yet for anything proposed here.
 
 ## Summary
 
 - Screening cannot see framing. It is sent 160-pixel thumbnails (`ThumbnailTier.triage`,
   `Sources/Core/Thumbnails.swift:6`), 60 to a call, with eight other questions. The dangling
-  twig in the fog photo is two pixels wide at that size. The v9 rule failed for that reason, not
-  because the wording was wrong.
+  twig in the fog photo is two pixels wide at that size. (Written before the experiment. Arm 2
+  in section 7 shows size is not the whole cause: at 768 pixels the same wording still scored
+  the porch man 4.)
 - The planner sees 384-pixel copies. It made both r26o photos must-include, with the screening
   note "visual 3/5, people good" printed beside each. Nobody asked it about framing.
 - Measured on the roll, geometry alone does not separate marked slides from accepted ones. "Leg
@@ -24,8 +27,11 @@ anything proposed here.
   gives no score. A small rule in Core turns the answers into clean, minor or flawed. Flawed
   caps looks at 2, so the weak-frame rule that already exists leaves the photo out.
 - Body pose is added to on-device analysis for one job only: repeated poses.
-- Expected cost: 1 to 2 cents per roll, on top of about 0.7 cents today. Unmeasured until the
-  experiment in section 5, which costs under 10 cents and decides whether any of this is built.
+- Cost: measured at 1.1 cents for 49 photos, on top of about 0.7 cents per run today.
+- Experiment result (section 7): no arm passed as written. With the device facts the check
+  caught the fog woman 3 of 3 times and missed the porch man by one answer. A rule changed
+  after the fact catches both; it is unrated. The check is recommended only after the owner
+  rates runs28 against r26o. Two other changes are recommended now (7.6).
 
 ## 1. What "badly framed" means
 
@@ -148,10 +154,10 @@ analysis (on device)  ->  screening (160 px, batch)  ->  ranker picks the planni
 |---|---|---|
 | Analysis | Add body pose (`DetectHumanBodyPoseRequest`) and person segmentation. Store per photo: joints, person box, share of the frame, which edges the person touches, the last joint found on each limb, the dark share outside the person, and a pose signature. Analyzer version becomes `vision-5` (every photo is analysed once more). | `Sources/Analysis/VisionAnalyzer.swift`, `PhotoFeatures` |
 | Thumbnails | New tier `framing`, 768 pixels on the long edge, quality 0.82. Made only for the planning pool. | `Sources/Core/Thumbnails.swift` |
-| Director | New stage `framing` between screening and planning. One request per pool photo, eight at a time. Skipped in exact-set mode and when the owner has not agreed to model help. | `Sources/Director/ArtDirector.swift`, new prompt `framing.system.md`, schema in `Schemas.swift` |
+| Director | New stage `framing` between screening and planning. One request per pool photo, eight at a time. Not run when the owner picked the exact photos (every photo is kept and its position is left alone), nor when the owner has not agreed to model help. | `Sources/Director/ArtDirector.swift`, new prompt `framing.system.md`, schema in `Schemas.swift` |
 | Rule | `FramingRules.verdict(_:)` in Core turns the answers into clean, minor or flawed. It becomes a row in the rule table proposed on 2026-11-13 (`photo-framing`, scope photo). | new `Sources/Core/Taste/FramingRules.swift` |
-| Screening record | Flawed sets `visualValue = min(visualValue, 2)`. A partial prominent face sets `people = poor`. The reason sentence is stored. | `TriageScore` |
-| Planner | The photo's note line gains `framing flawed: <reason>` or `framing minor: <reason>`. No prompt rule is needed beyond the existing "leave out looks-2 frames". | `ArtDirector.swift:383` |
+| Screening record | Flawed sets `visualValue = min(visualValue, 2)`. A partial prominent face sets `people = poor`. Nothing is shown to the owner: the report and the rate page say nothing about it. | `TriageScore` |
+| Planner | The photo's note line gains `framing flawed` or `framing minor` with the fault names. This goes to the model only. The planner is told not to open or close on a flawed photo. | `ArtDirector.swift:383` |
 | PageSearch | No new code for single photos. The existing weak-frame rule (`PageSearch.swift:176-184`) already makes a looks-2 photo never required and drops its moment while five photos remain; the weak-closer cost (`:676`) and the opener gate (`:598`) already read the same value. | none |
 | PageSearch | New soft cost `samePose` for pose repetition (section 3.4). | `PageSearch.swift`, `PageScore.swift` |
 
@@ -163,7 +169,7 @@ planner cannot refill. Run before it, the planner picks another frame of the sam
 One photo, one request. The request carries the photo and one line of measured facts from the
 device, worded as things to verify, for example: `measured: one person, 21% of the frame, centre
 lower left; legs leave the bottom edge below the knee; 59% of the rest is near black`. The model
-returns one object. Every field is a closed list except the reason.
+returns one object. Every field is a closed list except the description.
 
 | Field | Values |
 |---|---|
@@ -177,7 +183,7 @@ returns one object. Every field is a closed list except the reason.
 | `faces` | none, whole, partial (cut, hidden or peeking) |
 | `level` | level, tilted by accident, tilted on purpose |
 | `view` | only when `subject` is view: holds the eye (a ridge line, light, a figure), or flat |
-| `reason` | one sentence, shown in the report and on the rate page |
+| `describe` | two sentences written before the answers; kept in the stored call record only, never shown |
 
 The prompt says to describe before concluding and contains no score and no word such as
 "good" or "bad". It names no kind of post.
@@ -236,7 +242,7 @@ pixels. None of it has been run.
 |---|---|---|---|
 | Porch man, r26o c1 slide 10 | cut joint (shin); corner; half or more, dead; tilted | flawed (3 faults) | looks 3 becomes 2; no longer must-include; the "Night outside" moment leaves |
 | Fog woman, r26o c2 slide 5 | cut joint (shin); edge; foreground competes; intrusion (twig) | flawed (3 to 4) | looks 4 becomes 2; planner takes the other misty-hillside frame it already listed |
-| Boy under the tree, r24o c2 slide 3 | subject at the bottom edge, cut at the neck or chest; intrusion or foreground (trunk, leaves) | flawed | already looks 2; now with a stated reason |
+| Boy under the tree, r24o c2 slide 3 | subject at the bottom edge, cut at the neck or chest; intrusion or foreground (trunk, leaves) | flawed | already looks 2 |
 | Sea group cut by our crop, r25t c1 slide 9 | not a fault of the original | clean | not this check. Body pose finding 6 of 8 people (rectangles found 4) feeds the crop guard from 2026-11-14. |
 | Peeking or partly shown face; selfie pushed into a corner | faces partial | flawed | people poor, as screening v8 intends but cannot see at 160 pixels |
 | Flat grey-sky view | subject view; flat | flawed | looks capped at 2 (v8 caps at 3, which still passes the weak-frame rule) |
@@ -339,11 +345,136 @@ slides (two today in several options).
 | 1 | Body pose and person mask in analysis (`vision-5`); stored framing facts | `ak14` run on IMG: facts for the two r26o photos match section 2.1; iOS device-target build |
 | 2 | `framing` stage, prompt, schema, `FramingRules`; looks cap and planner note | Fresh paid run on IMG, no brief: both r26o photos absent, cost recorded; CLI end-to-end suite |
 | 3 | `samePose` cost | Recompose runs24: at most one arms-out photo in any five neighbouring slides; timing guard still passes |
-| 4 | Report and rate page show the framing reason beside a dropped photo | Owner round on fresh runs; ratings copied to `docs/taste/` |
+| 4 | Owner round on fresh runs. Nothing about framing is shown in the app, the report or the rate page. | Ratings copied to `docs/taste/` |
 
-## Open questions for the owner
+## Owner decisions (2026-11-14)
 
-1. May the experiment in section 5 be run (under 10 cents, about 45 photos sent to the model)?
-2. A flawed photo is left out when five others remain. When the owner picks an exact set it is
-   kept and only moved away from the cover and the close. Is that right?
-3. Should the app show the one-sentence reason when it leaves a photo out, or stay silent?
+1. The experiment was approved and run (section 7).
+2. When the owner picks the exact photos, every one is kept and its position is left alone.
+   The framing check does not run. When the owner gives a bunch of photos, a flawed photo is
+   kept away from the front and the end, and is left out when at least five others remain.
+3. No reason is ever shown. The report and the rate page say nothing about framing.
+
+## 7. Experiment results (2026-11-14)
+
+Scripts, prompts, images and every raw response are in `.ak14-cache/taste/framing-exp/`
+(`exp.py`, `score.py`, `framing.system.md`, `triage-v9.system.md`, `raw/`). The endpoint, model
+(`gpt-6-luna`), reasoning effort and request shape are those of
+`Sources/Director/ResponsesClient.swift`. Set: 49 photos (9 marked, 20 accepted, 20 more from
+the r26o planning pool; one accepted photo is not in that run's index). The v9 prompt was
+rebuilt from the wording in `tasks/todo.md`; the original was never committed.
+
+**Cost: $0.070** for 304 requests, from token counts at the app's price table. One pass of the
+design over 49 photos cost $0.0109 uncached.
+
+### 7.1 Against the pass criteria
+
+F is flawed, m is minor, c is clean; one letter per repeat.
+
+| Arm | Porch man | Fog woman | Boy under tree | Accepted flawed (max 2 of 20) | Pool flawed (max 10 of 40) | Same verdict in all repeats (min 90%) | Cost per pass |
+|---|---|---|---|---|---|---|---|
+| 1. 160 px, 49 per request, v9 score | looks 3 | looks 3 | looks 3 | 0 | 0 at looks 2 or below | one run | $0.0011 |
+| 2. 768 px, 49 per request, v9 score | looks 4 | looks 3 | looks 3 | 0 | 0; one photo not returned | one run | $0.0033 |
+| 3. Questions, no device facts | c m m | F m F | m c m | 0 / 1 / 1 | 3 / 2 / 4 | 61% (flawed or not: 92%) | $0.0108 |
+| 4. Questions with device facts | m m m | F F F | c c c | 1 / 1 / 2 | 6 / 6 / 5 | 67% (flawed or not: 86%) | $0.0109 |
+| 5. As 4, six per request | m | F | c | 1 | 6 | one run | $0.0081 |
+
+**No arm passes.** Arm 4 is the best: it meets the limits on accepted photos, pool share and
+cost, catches the fog woman every time, and fails on the porch man, the boy and stability.
+
+### 7.2 What the answers show
+
+- **Size alone does nothing.** At 768 pixels with the v9 wording the porch man went up to
+  looks 4. The score follows light and mood whatever the rule says. Arm 2 is not a fallback.
+- **The device facts help.** With them the model reported the porch man's shin cut 3 of 3
+  times (2 of 3 without) and "half or more, dead" 3 of 3 times (0 of 3 without).
+- **The porch man missed by one answer.** The model placed him at a third, not at an edge or
+  corner, so "crammed" never fired and he had one fault. The rule in 3.3 tied dead space to
+  position; the photo shows they are separate.
+- **The model did not report the two faults only it could see.** The twig was never
+  "distracting" (once "minor" in six passes). The rock "competes" in 2 of 6. The fog woman was
+  caught by the shin cut and the edge position. Across 147 answers in arm 4: distracting
+  intrusion 3, competing foreground 7.
+- **The boy under the tree is read as a clean waist-up portrait, centred.** No question asks
+  whether the head sits at the very bottom of the frame. The device measure "person and face
+  in the bottom third" does catch him (section 2.1). He was already looks 2.
+- **"Flat view" was never reported** in 294 answers. That rule is untested.
+- **The one accepted photo flagged every time** is the arcade ride (`IMG_2335`): riders' faces
+  are behind the restraints, so "partial face" fires. In the trip run it is a split photo the
+  owner did not mark.
+- **Unstable answers are the borderline ones.** A photo with one fault picks up or loses a
+  second between passes. A stored verdict per photo (by content hash) hides this from the
+  owner but does not remove it.
+
+### 7.3 A rule changed after seeing the results
+
+This is post hoc. It was chosen on the same 49 photos and proves nothing until it is rated.
+
+Change: **dead space (half or more, dead) is a fault wherever the subject sits.** Re-scored
+from the stored answers at no cost (`score.py`, "v2"):
+
+| Arm | Porch man | Fog woman | Boy | Accepted flawed | Marked flawed (of 9) | Pool flawed (of 40) | Flawed or not, same in all repeats |
+|---|---|---|---|---|---|---|---|
+| 3 | c m m | F m F | m c m | 0 / 1 / 1 | 1 / 0 / 2 | 4 / 2 / 5 | 90% |
+| 4 | F F F | F F F | c c c | 1 / 1 / 2 | 4 / 4 / 2 | 8 / 8 / 7 | 86% |
+| 5 | F | F | c | 1 | 3 | 7 | one run |
+
+With arm 4 and a majority of three passes, 8 of 49 photos are flawed: 4 marked (porch man, fog
+woman, the peeking figure in the tea bushes `IMG_2083`, the corner selfie `IMG_1921`), 1
+accepted (the ride), 3 unrated pool photos. Verdicts: `verdicts-arm4-v2.json`.
+
+### 7.4 Applied to a copy of runs26
+
+`.ak14-cache/taste/runs28` is a copy; runs26 is untouched. A control recomposition of the copy
+with no change reproduced r26o exactly.
+
+1. Verdicts written into the copy's stored screening scores only (`apply.py`), then
+   `ak14 rerender … --recompose`. **The porch man left c1** (13 slides to 12). **The fog woman
+   stayed in c1 and c2.** The weak-frame rule only stops a looks-2 photo being required and
+   drops a moment made only of such photos. Her moment has a second frame, so the search was
+   free to keep her.
+2. **This needs a code change in `PageSearch.swift:176-184`:** a looks-2 photo leaves a moment
+   that has another frame above looks 2 (or pays a cost when chosen). It is a gap in today's
+   rule whatever is decided about framing.
+3. With that change emulated by editing the stored directions in the copy (`emulate_drop.py`):
+   both photos are gone. c1 has 11 slides and c2 has 8; the seated woman on the rock took the
+   fog woman's place in c2. In the trip run, c1 lost the arcade ride (the accepted photo the
+   check flags) and has 8 slides; c2 is unchanged.
+
+Not checked: the contract. `.build/debug/ak14` has no `taste` command.
+
+### 7.5 Pose repetition
+
+Sheet: `.ak14-cache/taste/framing-exp/pose-sheet.png` (24 pairs; the first three are from the
+49-photo set, the rest are sampled across the roll by distance). Script: `pose_pairs.py`.
+
+- **The signature in 3.4 fails as written.** At 25 degrees it calls 4,510 pairs in the roll the
+  same pose, because people standing with their arms down all match.
+- **Fix: only a distinctive pose can repeat**: an upper arm more than 50 degrees off the body
+  line. 93 of 458 photos qualify.
+- Read on the sheet: every sampled pair up to a distance of 17 degrees is a real repeat (arms
+  out, lying on the rock, a hand on the head). From 19 to 23 degrees two of four pairs are
+  unrelated. **Threshold: 18 degrees** (116 pairs in the roll, many of them bursts).
+- In the 49-photo set it finds exactly the three arms-out portraits and pairs all three. Two
+  of them are slides 1 and 3 of r26o c1. It misses the two-person arms-out photo (`f2539392`).
+
+### 7.6 Recommendation
+
+Build in this order. Steps 1 and 2 stand on their own evidence. Step 3 does not, and waits for
+a rating.
+
+1. **`PageSearch`: a looks-2 photo leaves a moment that has a better frame.** Found in 7.4.
+   Verify by recomposing a copy of runs26 with the fog woman's score set to 2.
+2. **Body pose and the person mask in analysis; `samePose` cost** with the distinctive-pose
+   gate and 18 degrees. Verify as in section 6, step 3.
+3. **The framing check, arm 4 with the changed rule, one pass, verdict stored per photo.** Not
+   before the owner rates runs28 blind against r26o. Go if runs28 is preferred and none of its
+   slides is marked. About 1.1 cents per 49 photos.
+
+Dropped from the design: the intrusion and foreground questions as faults (the model does not
+report them reliably), the flat-view rule (never fired), the 768-pixel scored pass (arm 2), and
+six photos per request (it saves a quarter of a cent and its verdicts were not repeated).
+
+Still open: the boy-under-the-tree case needs either a question about the head at the bottom
+of the frame or the device measure as a fault; neither was tested with the model. The changed
+rule has been checked only on the photos it was chosen on.
