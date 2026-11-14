@@ -1,0 +1,34 @@
+[
+  {
+    "runID": "20261113-211607-d4edf2",
+    "option": "c1",
+    "stage": "after",
+    "rating": "almost",
+    "tags": [
+      "bad-crop"
+    ],
+    "note": null,
+    "rater": "owner",
+    "decidedAt": "2026-11-14T07:31:36Z",
+    "criticCost": 0.2232436072826385,
+    "offSlides": [
+      10
+    ]
+  },
+  {
+    "runID": "20261113-211607-d4edf2",
+    "option": "c2",
+    "stage": "after",
+    "rating": "yes",
+    "tags": [
+      "bad-crop"
+    ],
+    "note": "weak selction of image",
+    "rater": "owner",
+    "decidedAt": "2026-11-14T07:31:42Z",
+    "criticCost": 0.1950826871395111,
+    "offSlides": [
+      5
+    ]
+  }
+]

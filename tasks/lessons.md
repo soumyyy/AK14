@@ -66,3 +66,6 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 - The edge family existed, but every all-landscape direction fell back to card pages because `candidateFamilies` keeps only families with a slot shaped like the photos. Nothing warned.
 - Rule: when adding a family or page kind, print which families each option searched (not only which it used) on a real run before judging the output.
 - Rule: never drop or renumber options in the composer; stored edits and recomposition key on option ids. Report a repeat instead.
+
+## Check a hypothesis against the yes ratings too (2026-11-14)
+- A slide marked off for "weak selection" was a small forwarded copy, but so were half the photos in options the owner rated yes. Before turning a property into a rule, count how often it appears in approved options; only rule on what separates the off slides from the approved ones.

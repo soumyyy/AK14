@@ -576,3 +576,12 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - [x] A group counts as filling only a single slide, never a split, so a group that cannot fill leaves.
 ### Review
 - runs26 (r26t, r26o): sea group and the boy under the tree are out; trip contract clean; no-brief options share 67%. Suite 211 of 212 (timing guard), iOS build ok.
+
+## Framing in triage (2026-11-14)
+- r26t c1 yes (clean). r26o c1 almost, slide 10 "bad crop": seated man jammed in the lower-left corner, legs cut at the shins by the frame, dark empty roof above (triage looks 3, people good). c2 yes, slide 5 "weak selection": woman at the right edge, a big foreground rock, a dangling twig at the top (triage looks 4).
+- Our crops only trimmed 6% off the top in both; the framing is in the photos themselves.
+- Tried and reverted: dropping small (WhatsApp-size) copies. They are half the planner's picks, mostly friends' photos of the owner, and options full of them were rated yes.
+- [ ] Tried and reverted: Triage v9: a person cut by the frame at a joint, a figure jammed into a corner with empty dark space, a stray branch or wire hanging in, or a foreground object bigger than the person is looks 2 at most (so the weak-frame rule leaves it out).
+### Review
+- Fresh run runs27 (b0c036) with v9: the porch man still scored 3 and the fog woman 4; the fog woman is still in c1. Triage sees low-detail thumbnails and does not apply framing rules, so the prompt change was reverted.
+- Next (proposed, not started): Vision body-pose joints to detect a person cut at the knees or shins by the frame, as a deterministic feature.
