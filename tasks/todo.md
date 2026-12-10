@@ -635,3 +635,4 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Suite 211 of 212 (timing guard, known). iOS device build ok.
 - Blocked: the OpenAI account ran out of credits mid-eval (HTTP 429); fresh runs need credits.
 - Open (judge-2): the same weak frames recur (fog shed, a man reclining against blank fog, a harsh sun selfie, the cluttered meditation take) because triage scores them 4-5; a stronger judge of the candidate pool is the likely next lever (owner decision on model and cost).
+- Offline pool test: Neon marked 14 of 40 candidates as rejects; removing them barely changed c1/c2, and Neon's own best-8 closed on the fence line-up it had criticised. A stronger pool judge is not a clear win; the remaining gap is near judge noise on this roll. Next signal should be owner ratings of eval new-1..3 / v2-1.
