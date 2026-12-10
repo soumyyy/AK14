@@ -440,9 +440,11 @@ struct ComposerE2ETests {
                 features: context.features, stylePack: context.stylePack, seed: 42, pages: pages))
             #expect(layout.slides.count == plan.slides.count)
             // Linked pages render fragments of one assigned crop; the floor applies to the full slot crop.
-            #expect(plan.slides.allSatisfy { $0.placement?.placed.allSatisfy {
-                $0.crop.width * $0.crop.height >= SlotAssignment.cropFloor
-            } ?? true })
+            // A full edge-to-edge slide may crop a view harder (SlotAssignment.edgeCropFloor).
+            #expect(plan.slides.allSatisfy { slide in slide.placement.map { placement in placement.placed.allSatisfy {
+                $0.crop.width * $0.crop.height >= (placement.pageID.hasPrefix("ak14-edge-full")
+                    ? SlotAssignment.edgeCropFloor : SlotAssignment.cropFloor)
+            } } ?? true })
         }
     }
 

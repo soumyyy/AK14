@@ -200,7 +200,16 @@ public struct ArtDirector: Sendable {
             // frames to make a post.
             let budget = max(1, photos.count / 3)
             var cuts: [AssetID] = []
-            for cut in verdict.cuts.map(\.photo) where photos.contains(cut) && cut != plan.coverAssetID && !cuts.contains(cut) {
+            // "Off tone" is taken only for a dark or indoor frame (the neon ride of judge-1): the model
+            // also called the coast off tone in a hill trip and cut the owner's whole-trip story down
+            // to the hills (eval new-1..3).
+            func accepted(_ cut: EditEnvelope.Cut) -> Bool {
+                guard cut.reason == "offTone" else { return true }
+                let tags = Set(out.triage[cut.photo]?.tags ?? [])
+                let dark = (input.composition.features[cut.photo]?.meanLuminance ?? 1) < Look.dimPhotos
+                return dark || !tags.isDisjoint(with: ["night", "flash", "venue"])
+            }
+            for cut in verdict.cuts.filter(accepted).map(\.photo) where photos.contains(cut) && cut != plan.coverAssetID && !cuts.contains(cut) {
                 let remaining = direction.moments.flatMap(\.photos).filter { !cuts.contains($0) && $0 != cut }
                 guard cuts.count < budget, remaining.count >= Self.editFloor else { break }
                 cuts.append(cut)
@@ -271,27 +280,9 @@ public struct ArtDirector: Sendable {
     private func strongestStory(_ input: DirectorInput, cards: [AssetID: CandidateCard], flagged: Set<AssetID>,
                                 _ out: inout DirectorOutput) async -> Direction? {
         guard !input.exactSet, !input.keepOrder else { return nil }
-        if input.storyHint == nil {
-            // A trip of several days is told whole in c1. Asked for a second direction from the same
-            // call, the planner either repeats c1 or builds c2 from its leftovers (runs-i1b c2: two
-            // paper slides, a selfie, line-ups). A tight edit of the roll's strongest stretch is
-            // a real alternative.
-            guard let days = input.days, days >= 2 else { return nil }
-            var tight = input
-            tight.days = 1
-            let note = "These photos span \(days) days, and another option already tells the whole trip day by day. Plan the strongest single story this roll holds instead: one place or stretch of time whose photos share light and mood, as a tight edit of 6-9 photos that opens and closes on its best frames. Leave the rest of the trip out."
-            log("Also planning the roll's strongest single story")
-            let (response, issues) = await plan(tight, pool: out.pool, triage: out.triage, cards: cards, flagged: flagged,
-                                                note: note, stage: "strongest", &out)
-            let broken = Set(issues.compactMap(\.direction))
-            guard let response, var direction = response.directions.enumerated()
-                .first(where: { !broken.contains($0.offset) })?.element else {
-                out.warnings.append("no strongest-story plan was usable")
-                return nil
-            }
-            direction.brief = "Strongest single story in the roll: " + direction.brief
-            return direction
-        }
+        // Tried and removed (2026-12-10): with no brief, a multi-day roll also got its strongest
+        // single story as c2. For one place that meant four frames of one couple in one tea field
+        // plus fog (judge-1 P2 "majority rejects", eval new-2 c2).
         guard let brief = input.storyHint,
               out.triage.values.contains(where: { $0.onBrief != nil }) else { return nil }
         func looksGood(_ score: TriageScore) -> Bool { !score.peopleComeOutBadly && (score.visualValue ?? 0) >= 4 }
@@ -743,7 +734,7 @@ private struct TriageEnvelope: Decodable {
 }
 
 private struct JudgeEnvelope: Decodable { let ranking: [String]; let reasons: [String] }
-private struct EditEnvelope: Decodable {
+struct EditEnvelope: Decodable {
     struct Cut: Decodable { let photo: AssetID; let reason: String; let sameAs: String }
     struct Option: Decodable { let option: String; let cuts: [Cut]; let betterCover: String }
     let options: [Option]

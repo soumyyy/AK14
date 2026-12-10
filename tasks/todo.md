@@ -624,3 +624,14 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 ### Review
 - Suite 211 of 212 (timing guard, known). iOS device build ok.
 - Open: planner sample variance dominates; a thin strongest-story direction still repeats one scene when the planner requires the frames.
+
+## Autonomous taste loop, iteration 5 (2026-12-10)
+- Neon blind judge-2 (/Users/soumya/Developer/AK14-taste/judge-2/verdict.md), 3 fresh runs per engine, sides randomized: engine 44fa42f beat the session-start engine 04d187d in 3 of 3 trials; its E3 option was the only clean "yes".
+- [x] Removed the strongest-story c2 for no-brief multi-day rolls: on this roll it was four frames of one couple in one tea field plus fog (judge-1 P2, eval new-2 c2).
+- [x] Editor "offTone" cuts are taken only for dark or indoor frames: the model cut the coast from a hill trip and shrank every option to the hills.
+- [x] Split costs are edge-to-edge only and apply to photos that fill one slide within `edgeCropFloor` (a 4:3 view does), so a people-less view shows whole on one slide.
+### Review
+- Recomposed eval v2-1: c1 hills to coast, 7 slides, no splits, closes on the waves at dusk.
+- Suite 211 of 212 (timing guard, known). iOS device build ok.
+- Blocked: the OpenAI account ran out of credits mid-eval (HTTP 429); fresh runs need credits.
+- Open (judge-2): the same weak frames recur (fog shed, a man reclining against blank fog, a harsh sun selfie, the cluttered meditation take) because triage scores them 4-5; a stronger judge of the candidate pool is the likely next lever (owner decision on model and cost).

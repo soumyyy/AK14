@@ -566,13 +566,15 @@ public enum PageSearch {
                     // split of a flat, dark or indoor frame leaves two weak halves (a neon ride, a
                     // roof in fog: judge-1). Edge to edge, a second frame of the same kind from the
                     // same moment repeats the picture.
-                    for item in fit.placed where page.expandedSlots[item.slotIndex].frame.width > 1.01 {
+                    // Edge to edge only: there a wide view can fill one slide instead (edgeCropFloor);
+                    // other families mat or stack it.
+                    for item in fit.placed where edge && page.expandedSlots[item.slotIndex].frame.width > 1.01 {
                         // Only a photo that could fill one slide has a better place; a panorama
                         // that cannot would otherwise end up small on a paper band.
                         let record = context.photos[item.assetID]
                         let aspect = record.map { Double($0.pixelWidth) / Double(max($0.pixelHeight, 1)) } ?? 1
                         let slideAspect = Double(context.aspect.exportWidth) / Double(context.aspect.exportHeight)
-                        guard aspect <= slideAspect / SlotAssignment.cropFloor else { result.bridges += 1; continue }
+                        guard aspect <= slideAspect / SlotAssignment.edgeCropFloor else { result.bridges += 1; continue }
                         if result.bridges > 0 { result.score -= PageScore.extraBridge }
                         let triage = context.triage[item.assetID]
                         // A split works when a person on one side looks into the space of the other (the
