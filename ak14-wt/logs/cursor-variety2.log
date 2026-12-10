@@ -1,0 +1,19 @@
+Implemented only the permitted files:
+
+- `TemplateVocabulary.place` now:
+  - Builds all viable candidates.
+  - Accepts candidates within `best + 0.15` aspect mismatch.
+  - Prefers unused template IDs per carousel.
+  - Selects deterministically using `context.seed` and window start.
+- `LayoutResolver` tracks selected template IDs per carousel.
+- Added tests for seed variation/determinism and no-reuse behavior.
+
+Verification:
+- `swift test --filter TemplateVocabularyTests`: 10/10 passed.
+- `swift test`: 107 tests passed, 0 failures.
+- No commit created.Task completed successfully.
+
+- Focused tests: 10/10 passed.
+- Full suite: 107 tests passed, 0 failures.
+- Initial failed run was the expected pre-change red-state verification.
+- No follow-up actions needed.

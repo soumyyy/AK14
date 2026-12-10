@@ -1,0 +1,19 @@
+Implemented in `CanvasEditorView.swift` only.
+
+Changes:
+- Drag, pinch, and rotate selected layers with live overlays and one undo step per gesture.
+- Double-tap photo crop mode with pan/zoom, clamping, and single commit via Done.
+- Async downsampled photo thumbnail replacement strip.
+- Compact Remove/Undo/Redo and safe slide controls.
+- Preserved accessibility identifiers, labels, and VoiceOver actions.
+- Seamless photo replacement remains disabled.
+
+`EditorModel.swift` was not edited by me; its pre-existing changes remain.
+
+Verification passed:
+
+`BUILD SUCCEEDED`Final verification completed successfully:
+
+`BUILD SUCCEEDED`
+
+No follow-up actions are needed.

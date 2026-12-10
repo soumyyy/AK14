@@ -1,0 +1,19 @@
+Implemented and documented:
+
+- Added stage-specific output caps: triage/repair 5k, planner/retry 8k, judge 4k.
+- Parallelized iOS triage and planning thumbnail generation without changing image quality or dimensions.
+- Added regression coverage.
+- Added offline latency analysis and ranked proposals in `docs/reviews/2026-09-27-director-latency.md`.
+
+Expected savings: typically 0–5 s from caps plus sub-second thumbnail preparation savings. The safe changes alone do not achieve 2×; larger gains require quality-risky image/reasoning reductions.
+
+Verification:
+- `swift build` passed.
+- `swift test`: 108 tests passed.
+- iOS `xcodebuild`: `BUILD SUCCEEDED`.
+- No Worker changes made.Confirmed: all verification tasks completed successfully.
+
+- Swift build passed
+- 108 Swift tests passed
+- iOS simulator build succeeded
+- Output-cap regression test passed

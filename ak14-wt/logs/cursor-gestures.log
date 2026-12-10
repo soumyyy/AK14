@@ -1,0 +1,10 @@
+Design for approval:
+
+- Keep `EditorModel` as the single source of truth, adding transient gesture state only in `CanvasEditorView`. A selected-layer drag, magnification, or rotation updates an in-memory preview layer; the corresponding `EditorModel.change(...)` runs once on gesture end, preserving one undo step and avoiding preview renders during movement.
+- Put gesture recognition on a transparent overlay aligned to the current slide-local frame. The pager remains the hit-test/paging surface elsewhere; empty taps deselect and layer taps select. Double-tapping a selected photo enters a local crop session, with clamped normalized crop pan/zoom and one commit on Done.
+- Replace photo chips with asynchronously downsampled `CGImageSource` thumbnails loaded from the option’s source folder. Keep seamless replacement disabled via the existing model guard.
+- Reduce controls to Remove/Undo/Redo plus safe slide controls, retain the required identifiers/labels, and expose equivalent VoiceOver actions for move/resize/rotate.
+- Because you explicitly prohibit edits outside the two app files, I’ll verify with the requested simulator build rather than add tests in another file.
+
+Please confirm this design, and I’ll implement it in the two permitted files.
+Please confirm the design above before I edit the two permitted files.

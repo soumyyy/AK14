@@ -1,0 +1,4 @@
+The current flow confirms the needed change is localized. Proposed design: `LayoutResolver` will maintain a per-carousel `Set<String>` of successfully selected template IDs and pass it into `TemplateVocabulary.place`; `place` will build all viable candidates for each window length, find the best aspect mismatch, keep candidates within `best + 0.15`, prefer unused IDs within that pool, then choose one via a `SeededRandom` seeded from `context.seed` plus the window start. The selected ID is added only after a successful build, preserving all existing crop, face, seam, decoration, and stamp guards. I’ll add the two requested end-to-end tests first, verify they fail against the current ID-sorted behavior, then implement and run the filtered and full suites.
+
+Please confirm this design so I can edit the allowed files.
+Please confirm the proposed design so I can proceed with the permitted edits.

@@ -1,0 +1,23 @@
+## Summary
+
+Implemented **CS-8 carousel-wide grade**: a subtle, set-centred colour pull (not a filter).
+
+### Core — `CarouselGrade.swift`
+- Computes per-photo `PhotoAdjustments` from `ColorProfile` medians, 40% pull, clamps, and dead-zones.
+- Requires ≥3 photos with `color`; otherwise returns `[:]`.
+- `nonisolated(unsafe) public static var gradeEnabled` (default `true`).
+
+### Layout — `LayoutResolver.swift`
+- After resolving all slides, non-baseline plans with `gradeEnabled` get one grade pass over unique plan photo IDs.
+- Grade is **added** to existing `adjustments`; baseline plans are unchanged.
+
+### Render parity
+- New `PhotoAdjustmentFilter.swift`: shared CI path (exposure → contrast → saturation → warmth, software `CIContext`).
+- `CarouselRenderer.renderSlide` and `DocumentRenderer.adjust` both use it.
+
+### Tests — `GradeE2ETests.swift`
+- Pure function: bright outlier, dead-zone, &lt;3 photos.
+- Resolver: baseline has no adjustments; designed plan applies grade to outliers.
+
+### Test results
+**`swift test` — 110/110 passed** (including `documentRendererMatchesLegacyForEveryFakeModelOptionAndConvertsAllElements` and the two new grade tests).

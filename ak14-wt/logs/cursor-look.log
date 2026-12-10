@@ -1,0 +1,18 @@
+Implemented the spec within the assigned paths.
+
+Verification:
+- `swift build` passed.
+- `swift test` passed: 119 tests, 0 failures.
+- iOS build: `BUILD SUCCEEDED`.
+- Real-photo check: 8 runs, 125 direction slides; 57 `hero.clean` (45.6%), below-target threshold not reached.
+- Titles: every `c1`/`c2` rendered one title; baselines rendered none.
+- Pairwise photo Jaccard overlap remained `1.000` for stored rerender plans; recomposition preserves existing direction selections.
+
+No commits, stash, reset, or checkout performed.All verification tasks completed successfully:
+
+- `swift build`: passed
+- `swift test`: 119 tests passed
+- iOS build: `BUILD SUCCEEDED`
+- Real-photo rerender: completed for all 8 runs
+
+No follow-up actions are needed.
