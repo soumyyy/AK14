@@ -87,7 +87,10 @@ public enum ComposerEngine {
         if pages.count >= minimumPagesPerAspect {
             var kept: [CarouselPlan] = []
             var usedFamilies = Set<String>()
-            var usedCovers = context.keepOrder ? Set<AssetID>() : Set([base.plan.coverAssetID].compactMap { $0 })
+            // The baseline is a control the owner never rates, so its cover is not reserved: it
+            // still took the planner's cover from c1, which then opened on a frame pulled out of a
+            // later moment and showed that couple twice (runs-i1c, 2026-12-10).
+            var usedCovers = Set<AssetID>()
             let candidates: [Direction]
             if directions.isEmpty, let first = spine.orderedAssetIDs.first {
                 let safe = spine.orderedAssetIDs.filter { !context.flagged.contains($0) }

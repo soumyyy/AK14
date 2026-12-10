@@ -431,7 +431,8 @@ struct ComposerE2ETests {
         // Every option may be edge to edge; any other family is used by one option only.
         let other = families.filter { $0 != [PageSearch.edgeFamily] }
         #expect(Set(other).count == other.count)
-        #expect(Set(set.plans.compactMap(\.coverAssetID)).count == set.plans.count)
+        // Designed options open on different photos; the baseline control may share one.
+        #expect(Set(options.compactMap(\.coverAssetID)).count == options.count)
         #expect(set.plans.contains { $0.isBaseline })
         #expect(set.plans == ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: "r1").plans)
         for plan in options {

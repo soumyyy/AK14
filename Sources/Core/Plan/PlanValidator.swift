@@ -80,4 +80,27 @@ public enum PlanValidator {
         }
         return issues
     }
+
+    /// Two options built from the same photos are one post shown twice (runs-i1, 2026-12-10: c1
+    /// and c2 shared 11 of 12 photos in a different order). Soft: the planner is asked once to fix
+    /// it, and a direction that still overlaps is kept rather than lost. Only a pool that could
+    /// hold both directions without sharing can demand it.
+    public static func overlaps(_ r: PlannerResponse, pool: [AssetID], exactSet: Bool = false,
+                                keepOrder: Bool = false) -> [ValidationIssue] {
+        guard !exactSet, !keepOrder else { return [] }
+        var issues: [ValidationIssue] = []
+        let sets = r.directions.map { Set($0.orderedAssetIDs) }
+        for i in sets.indices {
+            for j in sets.indices where j < i {
+                let union = sets[i].union(sets[j]).count, shared = sets[i].intersection(sets[j])
+                guard union > 0, pool.count >= sets[i].count + sets[j].count,
+                      Double(shared.count) / Double(union) > ComposerEngine.maximumOptionOverlap else { continue }
+                let keep = max(0, Int(ComposerEngine.maximumOptionOverlap * Double(union)) - 1)
+                issues.append(.init(direction: i, path: "directions[\(i)].orderedAssetIDs",
+                    message: "shares \(shared.count) of its photos with directions[\(j)]; keep at most \(keep) of those and build this direction from other candidates, with a different cover"))
+                break
+            }
+        }
+        return issues
+    }
 }

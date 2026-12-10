@@ -204,7 +204,9 @@ struct RunPipeline: Sendable {
             for e in output.exchanges {
                 try store.write(JSONValue.object([("request", e.request), ("response", e.response ?? .null)]), to: "llm/\(e.name).json")
             }
-            let triageCandidates = reduction.triageCandidates(photos: photos, features: features, everyMoment: options.story != nil)
+            // Triage sees one frame of every moment, brief or not: the local ranking alone kept 70 of
+            // 218 moments and dropped the roll's strongest frames before any model saw them (runs-i1c).
+            let triageCandidates = reduction.triageCandidates(photos: photos, features: features, everyMoment: true)
             // The same photos `direct` measured, so later recompositions see identical distances.
             let distanceIDs = (options.exact ? reduction.shortlist : triageCandidates).map(\.assetID)
             reduction = Self.applyDirector(output, to: reduction, triageCandidates: triageCandidates, config: config)
@@ -312,7 +314,7 @@ struct RunPipeline: Sendable {
                         aspect: CarouselAspect, runID: String, thumbnailURLs: [AssetID: URL], warnings: inout [String]) async throws -> DirectorOutput {
         let photoByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.assetID, $0) })
         let triageCandidates = options.exact ? reduction.shortlist
-            : reduction.triageCandidates(photos: photos, features: features, everyMoment: options.story != nil)
+            : reduction.triageCandidates(photos: photos, features: features, everyMoment: true)
         let shortlistPhotos = triageCandidates.compactMap { photoByID[$0.assetID] }
         let triageThumbs = try await thumbnails(shortlistPhotos, tier: .triage, folder: folder, warnings: &warnings)
         let planningThumbs = try await thumbnails(shortlistPhotos, tier: .planning, folder: folder, warnings: &warnings)

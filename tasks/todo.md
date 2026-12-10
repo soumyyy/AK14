@@ -595,3 +595,18 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 ### Review
 - runs29 (copy of runs26 with arm-4 verdicts applied, recomposed): porch man and fog woman gone; trip c1 lost the arcade ride; trip contract clean; no-brief options share 78% (was 67%). Rate pages r29t, r29o.
 - Suite 211 of 212: the timing guard measures 1.06 s alone, and 1.17 s without this change, so this change did not cause it. iOS device build ok.
+
+## Autonomous taste loop, iteration 1-2 (2026-12-10)
+- Neon (Gemini 4 Neon) research: /Users/soumya/Developer/AK14-taste/neon-carousel-research.md. Top ideas: cast photos by role, slide 2 is a second cover (Instagram resurfaces skipped carousels on it), closer chosen on purpose, vary distance, candid over posed.
+- Review folders now live in /Users/soumya/Developer/AK14-taste (the in-repo .ak14-cache and runs/ were emptied between 2026-11-19 and 11-22).
+- [x] Triage every moment (218) instead of the local top 70, CLI and iOS: the strongest cloud frames were never seen before. ~$0.012 a run instead of $0.007.
+- [x] Baseline cover no longer reserved in composeSet (the 2026-11-14 fix only reached `distinct`): c1 lost the planner's cover and opened on a frame pulled out of a later moment, showing the couple twice.
+- [x] Slide 2 is never the first half of a bridge (`bridgeOnSecondSlide` 4.0).
+- [x] A group pose or selfie as the last photo costs like a weak closer.
+- [x] Directions sharing more than half their photos get one planner repair (soft: never drops a direction).
+- [x] A trip of 2+ days with no brief also gets the roll's strongest single story (6-9 photos) as c2.
+### Review
+- runs-i2a/b (recomposed runs-i1c): c1 opens on the woman in white against the clouds, slide 2 the lone figure over the cloud sea, ends on the waves at dusk; no repeated couple.
+- runs-i2 (fresh): c2 is a 7-slide misty-hills edit. Still open: c1 ran 17 slides; arms-out poses repeat in every option (3 in c1); c2's cover is a small figure on a rock; c3 ends on a selfie.
+- Suite 211 of 212 (timing guard, known). iOS device build ok.
+- [ ] Same-pose cost (spec 2026-11-14 section 3.4): body pose in analysis, vision-5.

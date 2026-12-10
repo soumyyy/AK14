@@ -138,7 +138,7 @@ struct StoryPipeline: Sendable {
         if modelAssist, let client = responsesClient {
             progress("Preparing a private photo summary for the model…")
             let candidates = exactSet ? [] : reduction.triageCandidates(photos: photos, features: features,
-                                                                         everyMoment: modelAssist && storyHint != nil)
+                                                                         everyMoment: modelAssist)
             let candidateIDs = exactSet ? photos.map(\.assetID) : candidates.map(\.assetID)
             async let triageURLsTask = thumbnailerURLs(candidateIDs, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
                                                        tier: .triage, progressName: "Preparing triage thumbnails", progress: progress)

@@ -143,7 +143,29 @@ public struct ArtDirector: Sendable {
     /// The strongest story in the roll, planned without the owner's brief, when the brief is thin.
     private func strongestStory(_ input: DirectorInput, cards: [AssetID: CandidateCard], flagged: Set<AssetID>,
                                 _ out: inout DirectorOutput) async -> Direction? {
-        guard let brief = input.storyHint, !input.exactSet, !input.keepOrder,
+        guard !input.exactSet, !input.keepOrder else { return nil }
+        if input.storyHint == nil {
+            // A trip of several days is told whole in c1. Asked for a second direction from the same
+            // call, the planner either repeats c1 or builds c2 from its leftovers (runs-i1b c2: two
+            // paper slides, a selfie, line-ups). A tight edit of the roll's strongest stretch is
+            // a real alternative.
+            guard let days = input.days, days >= 2 else { return nil }
+            var tight = input
+            tight.days = 1
+            let note = "These photos span \(days) days, and another option already tells the whole trip day by day. Plan the strongest single story this roll holds instead: one place or stretch of time whose photos share light and mood, as a tight edit of 6-9 photos that opens and closes on its best frames. Leave the rest of the trip out."
+            log("Also planning the roll's strongest single story")
+            let (response, issues) = await plan(tight, pool: out.pool, triage: out.triage, cards: cards, flagged: flagged,
+                                                note: note, stage: "strongest", &out)
+            let broken = Set(issues.compactMap(\.direction))
+            guard let response, var direction = response.directions.enumerated()
+                .first(where: { !broken.contains($0.offset) })?.element else {
+                out.warnings.append("no strongest-story plan was usable")
+                return nil
+            }
+            direction.brief = "Strongest single story in the roll: " + direction.brief
+            return direction
+        }
+        guard let brief = input.storyHint,
               out.triage.values.contains(where: { $0.onBrief != nil }) else { return nil }
         func looksGood(_ score: TriageScore) -> Bool { !score.peopleComeOutBadly && (score.visualValue ?? 0) >= 4 }
         let strong = out.triage.values.filter { $0.onBrief == true && looksGood($0) }.count
@@ -211,6 +233,27 @@ public struct ArtDirector: Sendable {
             if let retry = await call("retry", prompt, retryContent, schema, reasoning: PlannerExperiment.reasoning, &out) { consider(retry) }
         }
         if !issues.isEmpty { out.warnings.append("\(stage) issues after repair/retry: " + issues.prefix(8).map(\.description).joined(separator: "; ")) }
+        // Directions that repeat each other get one repair; the result is taken only when it is
+        // valid and repeats less, so an overlap never costs a direction.
+        if let current = response, issues.isEmpty,
+           case let soft = PlanValidator.overlaps(current, pool: pool, exactSet: input.exactSet, keepOrder: input.keepOrder), !soft.isEmpty,
+           let repair = load("repair.system", &out),
+           let original = String(data: (try? JSONEncoder().encode(current)) ?? Data(), encoding: .utf8) {
+            let repairContent: [ContentPart] = [
+                .text("Candidate ids: \(pool.map(\.rawValue).joined(separator: ", "))"),
+                .text("Validation errors:\n" + soft.map { "- \($0)" }.joined(separator: "\n")),
+                .text("Original JSON:\n" + original),
+            ]
+            if let fixed = await call("repair", repair, repairContent, schema, reasoning: "low", &out) {
+                let (r, i) = decode(fixed, pool: pool, flagged: flagged, requested: requested, exactSet: input.exactSet, keepOrder: input.keepOrder)
+                if let r, i.isEmpty,
+                   PlanValidator.overlaps(r, pool: pool, exactSet: input.exactSet, keepOrder: input.keepOrder).count < soft.count {
+                    response = r
+                } else {
+                    out.warnings.append("\(stage): directions still share most of their photos after repair")
+                }
+            }
+        }
         return (response, issues)
     }
 

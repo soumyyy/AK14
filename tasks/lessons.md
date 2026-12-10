@@ -69,3 +69,11 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 
 ## Check a hypothesis against the yes ratings too (2026-11-14)
 - A slide marked off for "weak selection" was a small forwarded copy, but so were half the photos in options the owner rated yes. Before turning a property into a rule, count how often it appears in approved options; only rule on what separates the off slides from the approved ones.
+
+## A fix to one call site is not a fix (2026-12-10)
+- The 2026-11-14 fix "the baseline cover constrains nothing" changed `distinct()` but `composeSet` still seeded `usedCovers` with the baseline cover, so the same owner complaint (c1 loses the planner's cover) came back.
+- Rule: when a fix removes a constraint, grep every place the constraint is applied (here `baseline` + `cover`) before calling it done.
+
+## Look at the funnel before the ranking (2026-12-10)
+- Two thirds of the roll's moments were cut by a local score before any model saw them; prompt and composer rules could never choose what never arrived.
+- Rule: when selection is the complaint, print how many moments reach each stage and look at what was cut.

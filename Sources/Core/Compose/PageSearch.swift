@@ -514,6 +514,9 @@ public enum PageSearch {
                             || (page.expandedSlots[item.slotIndex].frame.width > 1.01
                                 && context.triage[item.assetID]?.tags.contains("group") == true)
                     }.count)
+                    // Slide 2 is a second cover: Instagram resurfaces a skipped carousel on it, so it
+                    // shows one whole photo, not the first half of a bridge (Neon research, 2026-12-10).
+                    if state.steps.count == 1, page.slideCount > 1 { result.score -= PageScore.bridgeOnSecondSlide }
                     if repeated { result.score -= PageScore.repeatedPage }
                     if monotonous { result.score -= PageScore.monotony }
                     result.score -= candidate.movedCost
@@ -678,8 +681,13 @@ public enum PageSearch {
             var score = state.score
             // The last slide is what the post leaves behind: the owner marked a weak closer in
             // four ratings (the last, 6e1f30 c2 slide 8 "bad pic", had looks 2).
-            if !context.exactSet, let last = state.steps.last?.photos.last,
-               (context.triage[last]?.visualValue ?? 3) <= 2 { score -= PageScore.weakCloser }
+            if !context.exactSet, let last = state.steps.last?.photos.last, let triage = context.triage[last] {
+                // A posed group or a selfie is a snapshot, not an ending: runs-i2a closed on a
+                // line-up in the sea when the same moment had the waves at dusk.
+                if (triage.visualValue ?? 3) <= 2 || triage.tags.contains("group") || triage.tags.contains("selfie") {
+                    score -= PageScore.weakCloser
+                }
+            }
             guard let target = context.maxSlides else { return score }
             let count = state.steps.reduce(0) { $0 + ($1.pageID.flatMap { byID[$0]?.slideCount } ?? 1) }
             // The owner's slide count is a limit: one slide short is free, any slide over is costly.

@@ -54,7 +54,7 @@ import Render
         }
     }
 
-    @Test func coverAtANonzeroSlotIsTaggedHeroAndBaselineCoverIsReserved() throws {
+    @Test func coverAtANonzeroSlotIsTaggedHeroAndBaselineCoverIsNotReserved() throws {
         var (context, spine, direction) = try fixture()
         context.keepOrder = false
         let slots = [DesignedSet.Slot(frame: UnitRect(x: 0.1, y: 0.1, width: 0.4, height: 0.5), aspect: 0.64, z: 0, crossesSeam: false, roleHint: "support"),
@@ -64,14 +64,19 @@ import Render
                         family: "A", sourceTemplate: "pair", pageIndex: 0, pageRole: "cover", coverCapable: true)
         }
         direction.moments = [.init(label: "pair", photos: spine.orderedAssetIDs, mustInclude: spine.orderedAssetIDs, size: "few")]
-        direction.coverCandidates = spine.orderedAssetIDs
+        // The planner's cover candidates start with p1, which sits in the page's second slot.
+        direction.coverCandidates = [spine.orderedAssetIDs[1], spine.orderedAssetIDs[0]] + spine.orderedAssetIDs.dropFirst(2)
         let set = ComposerEngine.composeSet(directions: [direction], spine: spine, context: context, runID: "cover")
         let option = try #require(set.plans.first { !$0.isBaseline })
         #expect(option.slides[0].placement != nil)
         #expect(option.coverAssetID?.rawValue == "p1")
         #expect(option.slides[0].photos.map(\.role) == ["support", "hero"])
-        #expect(option.coverAssetID != set.plans[0].coverAssetID)
         #expect(LayoutResolver.resolve(option, context: layout(context)).slides[0].elements.contains { $0.assetID == option.coverAssetID })
+        // The baseline is a control: a direction keeps the planner's cover even when the baseline opens on it.
+        direction.coverCandidates = spine.orderedAssetIDs
+        let shared = ComposerEngine.composeSet(directions: [direction], spine: spine, context: context, runID: "cover")
+        let kept = try #require(shared.plans.first { !$0.isBaseline })
+        #expect(kept.coverAssetID == shared.plans[0].coverAssetID)
     }
 
     @Test func rerollFallbackDoesNotDuplicateBlankRunReferences() async throws {
