@@ -15,7 +15,9 @@ public struct Thumbnailer: Sendable {
     public init(cacheRoot: URL) { self.cacheRoot = cacheRoot }
 
     public func url(sha: String, tier: ThumbnailTier) -> URL {
-        cacheRoot.appending(path: "thumbnails/\(Self.version)/\(tier.rawValue)/\(sha).jpg")
+        // The size is in the folder name so a resized tier never reuses old files (triage went from
+        // 160 to 384 px and kept serving 160 px images); analysis caches keyed on the version stay valid.
+        cacheRoot.appending(path: "thumbnails/\(Self.version)/\(tier.rawValue)-\(tier.longEdge)/\(sha).jpg")
     }
 
     public func thumbnail(sha: String, source: URL, tier: ThumbnailTier) throws -> URL {

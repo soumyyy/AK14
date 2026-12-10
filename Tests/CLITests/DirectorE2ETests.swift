@@ -55,6 +55,10 @@ final class FakeModel: ResponsesTransport, @unchecked Sendable {
         case ("judge", _):
             let labels = Self.enumValues(schema["properties"]?["ranking"]?["items"])
             text = #"{"ranking":[\#(labels.map { "\"\($0)\"" }.joined(separator: ","))],"reasons":["hierarchy"]}"#
+        case ("edit", _):
+            // The editor's cut keeps everything in the fake: every option, no cuts, the same cover.
+            let options = Self.enumValues(schema["properties"]?["options"]?["items"]?["properties"]?["option"])
+            text = #"{"options":[\#(options.map { #"{"option":"\#($0)","cuts":[],"betterCover":""}"# }.joined(separator: ","))]}"#
         case ("triage", _), ("triage_repair", _):
             let ids = Self.enumValues(schema["properties"]?["results"]?["items"]?["properties"]?["id"])
             if flagCover { lock.withLock { flagged = Array(ids.prefix(3)) } }
@@ -239,7 +243,7 @@ final class FakeModel: ResponsesTransport, @unchecked Sendable {
         let model = FakeModel(["planner": [violation]])
         let store = try await directorRun(caseTmp, folder: try directorSceneFolder(caseTmp), model: model)
         let manifest = try store.read(RunManifest.self, from: "manifest.json")
-        #expect(model.stages == ["occasion_split", "triage", "planner", "repair"], "\(violation)")
+        #expect(model.stages == ["occasion_split", "triage", "planner", "repair", "edit"], "\(violation)")
         #expect(manifest.directorStatus == "ok", "\(violation): \(manifest.warnings)")
     }
 }
@@ -291,8 +295,8 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     let store = try await directorRun(tmp, folder: try directorSceneFolder(tmp), model: model)
     let m = try store.read(RunManifest.self, from: "manifest.json")
     #expect(m.directorStatus == "ok", "\(m.warnings)")
-    #expect(model.stages == ["occasion_split", "triage", "planner"])
-    #expect(m.providerCalls.count == 3 && m.providerCalls.allSatisfy(\.ok))
+    #expect(model.stages == ["occasion_split", "triage", "planner", "edit"])
+    #expect(m.providerCalls.count == 4 && m.providerCalls.allSatisfy(\.ok))
     #expect(m.totalEstimatedCost > 0)
     let d = try store.read(ConceptsReport.self, from: "plans/director.json")
     #expect(d.triage.values.contains { $0.tags.contains("candid") })
@@ -303,7 +307,7 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     #expect(m.funnel?.triaged == m.funnel?.shortlisted)
     // Raw LLM I/O is persisted without image data.
     let llm = try FileManager.default.contentsOfDirectory(atPath: store.url("llm").path).sorted()
-    #expect(llm == ["0-occasion-split.json", "1-triage.json", "2-planner.json"])
+    #expect(llm == ["0-occasion-split.json", "1-triage.json", "2-planner.json", "3-edit.json"])
     let raw = try String(contentsOf: store.url("llm/1-triage.json"), encoding: .utf8)
     #expect(raw.contains("thumbnail:a_") && !raw.contains("base64"))
     let exchange = try #require(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
@@ -316,7 +320,7 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     let before = try Data(contentsOf: store.url("slides/baseline/slide-01.png"))
     try RerenderCommand.rerender(runDirectory: store.root, source: tmp.url.appending(path: "trip"))
     #expect(try Data(contentsOf: store.url("slides/baseline/slide-01.png")) == before)
-    #expect(model.stages.count == 3)
+    #expect(model.stages.count == 4)
 }
 
 @Test func directorCapsOutputByStageWithoutChangingResponseSchemas() async throws {
@@ -332,7 +336,7 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     let model = FakeModel(["planner": [.duplicatePhoto]])
     let store = try await directorRun(tmp, folder: try directorSceneFolder(tmp), model: model)
     let m = try store.read(RunManifest.self, from: "manifest.json")
-    #expect(model.stages == ["occasion_split", "triage", "planner", "repair"])
+    #expect(model.stages == ["occasion_split", "triage", "planner", "repair", "edit"])
     #expect(m.directorStatus == "ok")
 }
 
@@ -386,7 +390,7 @@ func directorRun(_ tmp: TempDirectory, folder: URL, model: FakeModel, slides: In
     let model = FakeModel(["planner": [.incomplete]])
     let store = try await directorRun(tmp, folder: try directorSceneFolder(tmp), model: model)
     let m = try store.read(RunManifest.self, from: "manifest.json")
-    #expect(model.stages == ["occasion_split", "triage", "planner", "retry"])
+    #expect(model.stages == ["occasion_split", "triage", "planner", "retry", "edit"])
     let failed = try #require(m.providerCalls.first { $0.stage == "planner" })
     #expect(!failed.ok && failed.estimatedCost > 0)
     #expect(m.directorStatus == "ok")

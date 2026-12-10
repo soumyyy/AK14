@@ -41,6 +41,11 @@ public enum PageSearch {
         var movedCost: Double
     }
 
+    private struct PoseOccurrence: Sendable {
+        var signature: PoseSignature.Signature
+        var slide: Int
+    }
+
     private struct State: Sendable {
         var moment = 0
         var used: Set<AssetID> = []
@@ -51,8 +56,12 @@ public enum PageSearch {
         var slides = 0
         /// The last two photos placed, for the run-of-pictures check.
         var previous: AssetID?, beforePrevious: AssetID?
+        var poseHistory: [PoseOccurrence] = []
+        var poseMatches = 0
         /// True when the last page ended on a photo split across two slides.
         var endsSplit = false
+        /// Photos split across two slides so far.
+        var bridges = 0
         /// Slides over the limit already charged, from the fewest slides the rest could take.
         var overage = 0
         var pathKey = ""
@@ -216,11 +225,27 @@ public enum PageSearch {
             lookalikes[pair.b, default: []].insert(pair.a)
         }
         func alike(_ a: AssetID, _ b: AssetID) -> Bool { lookalikes[a]?.contains(b) ?? false }
+        // Frames of the same kind within this distance are one scene however the planner grouped
+        // them: one couple in one tea field measured 0.54-0.67, other pairs in the option 0.76-1.03.
+        var sceneMates: [AssetID: Set<AssetID>] = [:]
+        for (pair, distance) in context.visualDistances where distance < PageScore.sameSceneDistance && pair.a != pair.b {
+            sceneMates[pair.a, default: []].insert(pair.b)
+            sceneMates[pair.b, default: []].insert(pair.a)
+        }
+        // Edge to edge, every frame is a slide of its own: three frames of one couple in one tea
+        // field are the same picture three times (runs-i3 c2). A moment needs only as many frames
+        // as it has kinds of picture.
+        let edge = family == edgeFamily && !context.exactSet && !context.keepOrder
+        let kinds: [Int] = moments.map { Set($0.photos.map { Self.kind($0, context: context) }).count }
         let distinctLooks: [Int] = moments.map { moment in
             var looks: [AssetID] = []
             for photo in moment.photos where !looks.contains(where: { alike($0, photo) }) { looks.append(photo) }
             return looks.count
         }
+        // Only while the post still holds enough photos: a thin direction keeps its frames.
+        let byKind = edge && moments.indices.reduce(0) { total, index in
+            total + min(moments[index].sizeRange.lowerBound, moments[index].photos.count, distinctLooks[index], kinds[index])
+        } >= minimumEdgePhotos
         // Each slot's slide within its page and its area on that slide, computed once per search.
         let slotGeometry: [String: [(slide: Int, area: Double)]] = byID.mapValues { page in
             page.expandedSlots.map { slot in
@@ -266,6 +291,9 @@ public enum PageSearch {
         var cache: [String: SlotAssignment.Result] = [:]
         // Each photo's feel, worked out once: the search compares pairs many thousands of times.
         let feels = Dictionary(uniqueKeysWithValues: Set(moments.flatMap(\.photos) + direction.orderedAssetIDs + direction.coverCandidates).map { ($0, Self.feel($0, context: context)) })
+        let poseSignatures = Dictionary(uniqueKeysWithValues: Set(moments.flatMap(\.photos) + direction.orderedAssetIDs + direction.coverCandidates).compactMap { id in
+            PoseSignature.signature(from: context.features[id]?.pose).map { (id, $0) }
+        })
         func sameFeel(_ a: AssetID?, _ b: AssetID) -> Bool {
             guard let a, let x = feels[a], let y = feels[b] else { return false }
             return x.matches(y)
@@ -305,7 +333,8 @@ public enum PageSearch {
             if context.exactSet || context.keepOrder { return (moment.photos.count, moment.photos.count) }
             let required = moment.photos.filter(mandatory.contains).count
             let extraCover = state.cover.map { moment.photos.contains($0) && !mandatory.contains($0) ? 1 : 0 } ?? 0
-            return (max(required, min(moment.sizeRange.lowerBound, moment.photos.count, distinctLooks[index])),
+            let distinct = byKind ? min(distinctLooks[index], kinds[index]) : distinctLooks[index]
+            return (max(required, min(moment.sizeRange.lowerBound, moment.photos.count, distinct)),
                     min(moment.photos.count, max(moment.sizeRange.upperBound, required + extraCover)))
         }
         func usedCount(_ index: Int, _ state: State) -> Int {
@@ -460,6 +489,25 @@ public enum PageSearch {
                     result.append(candidate.step, key: candidate.key)
                     result.used.formUnion(ids)
                     result.slides += page.slideCount
+                    var currentPoses: [PoseOccurrence] = []
+                    for id in ids {
+                        guard let signature = poseSignatures[id],
+                              let placement = fit.placed.first(where: { $0.assetID == id }),
+                              let slideOffset = slotGeometry[page.id].flatMap({
+                                  $0.indices.contains(placement.slotIndex) ? $0[placement.slotIndex].slide : nil
+                              }) else { continue }
+                        let slide = state.slides + slideOffset
+                        // The same gesture anywhere in the post repeats it (five arms-wide poses over 17
+                        // slides, judge-1 P1-B); close together it costs more.
+                        let earlier = (state.poseHistory + currentPoses).filter { PoseSignature.same(signature, $0.signature) }
+                        if !earlier.isEmpty {
+                            result.score -= result.poseMatches == 0 ? PageScore.samePose : PageScore.samePoseAgain
+                            if earlier.contains(where: { slide - $0.slide <= 3 }) { result.score -= PageScore.samePose }
+                            result.poseMatches += 1
+                        }
+                        currentPoses.append(PoseOccurrence(signature: signature, slide: slide))
+                    }
+                    result.poseHistory += currentPoses
                     // A photo that reads like the one before (same kind of picture, same tone) makes
                     // the post monotonous; each further photo in the run costs more.
                     for id in ids {
@@ -514,6 +562,42 @@ public enum PageSearch {
                             || (page.expandedSlots[item.slotIndex].frame.width > 1.01
                                 && context.triage[item.assetID]?.tags.contains("group") == true)
                     }.count)
+                    // One photo split across two slides is a gesture; more read as a template, and a
+                    // split of a flat, dark or indoor frame leaves two weak halves (a neon ride, a
+                    // roof in fog: judge-1). Edge to edge, a second frame of the same kind from the
+                    // same moment repeats the picture.
+                    for item in fit.placed where page.expandedSlots[item.slotIndex].frame.width > 1.01 {
+                        // Only a photo that could fill one slide has a better place; a panorama
+                        // that cannot would otherwise end up small on a paper band.
+                        let record = context.photos[item.assetID]
+                        let aspect = record.map { Double($0.pixelWidth) / Double(max($0.pixelHeight, 1)) } ?? 1
+                        let slideAspect = Double(context.aspect.exportWidth) / Double(context.aspect.exportHeight)
+                        guard aspect <= slideAspect / SlotAssignment.cropFloor else { result.bridges += 1; continue }
+                        if result.bridges > 0 { result.score -= PageScore.extraBridge }
+                        let triage = context.triage[item.assetID]
+                        // A split works when a person on one side looks into the space of the other (the
+                        // man over the cloud sea); a view split in two leaves two halves with nothing in them.
+                        if (triage?.visualValue ?? 3) < 4 || Self.kind(item.assetID, context: context) != 1
+                            || !Set(triage?.tags ?? []).isDisjoint(with: ["night", "flash", "venue"]) {
+                            result.score -= PageScore.weakBridge
+                        }
+                        result.bridges += 1
+                    }
+                    if edge {
+                        for id in ids {
+                            let k = Self.kind(id, context: context)
+                            if sceneMates[id, default: []].contains(where: { state.used.contains($0) && Self.kind($0, context: context) == k }) {
+                                result.score -= PageScore.sameScene
+                            }
+                        }
+                    }
+                    if byKind {
+                        let shown = moments[state.moment].photos.filter(state.used.contains)
+                        for id in ids where moments[state.moment].photos.contains(id) {
+                            let k = Self.kind(id, context: context)
+                            if shown.contains(where: { Self.kind($0, context: context) == k }) { result.score -= PageScore.sameKindInMoment }
+                        }
+                    }
                     // Slide 2 is a second cover: Instagram resurfaces a skipped carousel on it, so it
                     // shows one whole photo, not the first half of a bridge (Neon research, 2026-12-10).
                     if state.steps.count == 1, page.slideCount > 1 { result.score -= PageScore.bridgeOnSecondSlide }
@@ -766,6 +850,14 @@ public enum PageSearch {
         let kind = context.features[id]?.faces.contains(where: { $0.box.height >= 0.04 }) == true ? 0
             : isDetail(id, context: context) ? 1 : 2
         return Feel(kind: kind, color: context.features[id]?.color)
+    }
+
+    /// The kind of picture: a detail, people, or a place.
+    static func kind(_ id: AssetID, context: CompositionContext) -> Int {
+        if isDetail(id, context: context) { return 2 }
+        let triage = context.triage[id]
+        let people = (triage?.people).map { $0 != "none" } ?? !(context.features[id]?.faces.isEmpty ?? true)
+        return people || !Set(triage?.tags ?? []).isDisjoint(with: ["people", "group", "selfie", "portrait"]) ? 1 : 0
     }
 
     static func isDetail(_ id: AssetID, context: CompositionContext) -> Bool {

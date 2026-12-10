@@ -14,6 +14,32 @@ public struct FaceRegion: Codable, Sendable, Equatable {
     public init(box: UnitRect, captureQuality: Double?) { self.box = box; self.captureQuality = captureQuality }
 }
 
+/// Main person's recognized body joints in normalized, top-left-origin image coordinates.
+public struct PoseJoints: Codable, Sendable, Equatable {
+    public let neck: UnitPoint?
+    public let hip: UnitPoint?
+    public let leftShoulder: UnitPoint?
+    public let rightShoulder: UnitPoint?
+    public let leftElbow: UnitPoint?
+    public let rightElbow: UnitPoint?
+    public let leftWrist: UnitPoint?
+    public let rightWrist: UnitPoint?
+
+    public init(neck: UnitPoint?, hip: UnitPoint?, leftShoulder: UnitPoint?, rightShoulder: UnitPoint?,
+                leftElbow: UnitPoint?, rightElbow: UnitPoint?, leftWrist: UnitPoint?, rightWrist: UnitPoint?) {
+        self.neck = neck; self.hip = hip
+        self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder
+        self.leftElbow = leftElbow; self.rightElbow = rightElbow
+        self.leftWrist = leftWrist; self.rightWrist = rightWrist
+    }
+}
+
+/// Normalized point with a TOP-LEFT origin.
+public struct UnitPoint: Codable, Sendable, Equatable {
+    public let x: Double, y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
+
 public struct SceneLabel: Codable, Sendable, Equatable {
     public let identifier: String
     public let confidence: Double
@@ -21,7 +47,7 @@ public struct SceneLabel: Codable, Sendable, Equatable {
 }
 
 public enum FeatureName: String, Codable, Sendable, CaseIterable {
-    case image, featurePrint, aesthetics, faces, humans, saliency, classification, luminance
+    case image, featurePrint, aesthetics, faces, humans, pose, saliency, classification, luminance
 }
 
 /// Colour character of a photo, from a 32×32 sRGB downsample (used to group photos that look good together).
@@ -46,6 +72,8 @@ public struct PhotoFeatures: Codable, Sendable, Equatable {
     public var isUtility: Bool?
     public var faces: [FaceRegion] = []
     public var humans: [UnitRect] = []
+    /// Recognized joints for the person with the largest bounding area of found joints.
+    public var pose: PoseJoints?
     public var salientRegions: [UnitRect] = []
     /// Confidence >= 0.3, at most 10, sorted by confidence descending.
     public var labels: [SceneLabel] = []

@@ -610,3 +610,17 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - runs-i2 (fresh): c2 is a 7-slide misty-hills edit. Still open: c1 ran 17 slides; arms-out poses repeat in every option (3 in c1); c2's cover is a small figure on a rock; c3 ends on a selfie.
 - Suite 211 of 212 (timing guard, known). iOS device build ok.
 - [ ] Same-pose cost (spec 2026-11-14 section 3.4): body pose in analysis, vision-5.
+
+## Autonomous taste loop, iterations 3-4 (2026-12-10)
+- Neon blind judge (judge-1, /Users/soumya/Developer/AK14-taste/judge-1/verdict.md): the session-start engine won 2 of 3 pairs. Failures named: a dark ride split across two slides, halves of a fog photo, the cluttered take of a portrait, the same arms-wide pose 3-5 times, four overlooks in a row, a 17-slide c1, murky line-up closers.
+- [x] Editor's cut (`edit` stage, prompt edit v1): one call sees every finished option in slide order, a split photo as its two halves, and names photos to cut (misfire, offTone, repeat, badTake, weakEnding) or a better cover; cuts leave the direction's moments (at most a third, never below 5 photos) and the options are composed once more.
+- [x] Same-pose cost (Codex): Vision body pose in analysis (vision-5), `PoseSignature`; only distinctive gestures (an upper arm 45 degrees or more from the body, or a wrist up) match; a repeat anywhere costs 1.5 then 3.0, plus 1.5 within three slides.
+- [x] Splits: at most one per option and only of a photo with looks 4+ and a person in it, not night, flash or indoor (only for photos that could fill one slide within the crop floor).
+- [x] Edge to edge, a moment needs only as many frames as it has kinds of picture (people, place, detail) while 5+ photos remain; a second frame of the same kind from one moment costs 4.0; the same scene (same kind, feature-print distance under 0.7) anywhere costs 3.0.
+- [x] Multi-day length advice: 9-12 photos, never more than 14.
+- [x] Triage thumbnails 384 px instead of 160 (same token cost at low detail); thumbnail folders keyed by size.
+- Tried and reverted: triage rubric "fog is not a subject". The fog photo was a good frame; its two split halves were the misfires.
+- Not a fix: planner reasoning medium/high (high needed a larger token cap); output varied as much as at low.
+### Review
+- Suite 211 of 212 (timing guard, known). iOS device build ok.
+- Open: planner sample variance dominates; a thin strongest-story direction still repeats one scene when the planner requires the frames.

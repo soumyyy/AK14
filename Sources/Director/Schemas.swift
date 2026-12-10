@@ -9,6 +9,22 @@ enum Schemas {
               ("reasons", .arr(.str(judgeReasons), min: 1, max: 8))])
     }
 
+    static let editReasons = ["misfire", "offTone", "repeat", "badTake", "weakEnding"]
+
+    /// The editor's cut: per option, photos to cut with a reason, and an optional stronger cover.
+    static func edit(options: [String], ids: [AssetID]) -> JSONValue {
+        let photo = ids.map(\.rawValue)
+        return .obj([("options", .arr(.obj([
+            ("option", .str(options)),
+            ("cuts", .arr(.obj([
+                ("photo", .str(photo)),
+                ("reason", .str(editReasons)),
+                ("sameAs", .str(photo + [""])),
+            ]))),
+            ("betterCover", .str(photo + [""])),
+        ])))])
+    }
+
     static let triageTags = ["people", "group", "selfie", "food", "drink", "sign", "text", "venue", "detail", "landscape",
                              "architecture", "night", "flash", "motion", "mirror", "animal", "vehicle", "nature", "celebration",
                              "candid", "characterful", "gesture", "portrait", "personality"]

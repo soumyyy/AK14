@@ -28,6 +28,12 @@ enum PageScore {
     static let weakCloser = 6.0
     /// A bridge starting on slide 2, which should stand alone as a second cover.
     static let bridgeOnSecondSlide = 4.0
+    /// A second split photo in one option, a split of a frame below looks 4, with no one in it, or a
+    /// night, flash or indoor frame, and a second frame of the same kind from one moment, edge to edge.
+    static let extraBridge = 4.0, weakBridge = 6.0, sameKindInMoment = 4.0
+    /// A frame of the same kind as one already shown and within this feature-print distance of it:
+    /// the same scene again, in any moment (runs-i5 c2: one woman in one tea field three times).
+    static let sameScene = 3.0, sameSceneDistance = 0.7
     /// A lone card that needs a toned ground: fine, but a full page, bridge or pair reads stronger.
     static let tonedCard = 0.6
     static let whiteCard = 5.0
@@ -36,6 +42,8 @@ enum PageScore {
     static let slideCountMiss = 0.5, slideOverLimit = 12.0
     /// A photo that looks like one on the same or previous page, or anywhere earlier in the carousel.
     static let lookalikeNext = 2.0, lookalikeLater = 0.8
+    /// The owner noted that arms-out poses repeat (2026-11-14).
+    static let samePose = 1.5, samePoseAgain = 3.0
     /// Edge to edge, a lookalike anywhere in the post: more than a white card, so a moment shows
     /// one frame rather than two of the same line-up.
     static let lookalikeEdge = 6.0

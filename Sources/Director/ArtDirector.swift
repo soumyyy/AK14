@@ -121,7 +121,13 @@ public struct ArtDirector: Sendable {
             context.triage = out.triage
             context.flagged = flagged
             context.sequenceIntent = Dictionary(zip(spine.orderedAssetIDs, spine.sequenceIntent), uniquingKeysWith: { a, _ in a })
-            let set = ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: input.runID)
+            var set = ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: input.runID)
+            // 5b. The editor's cut: a model looks at each finished option as the owner would and
+            // names the photos to cut; the options are composed once more without them.
+            if let edited = await editorsCut(set.plans, directions: directions, input: input, cards: cards, &out) {
+                directions = edited
+                set = ComposerEngine.composeSet(directions: directions, spine: spine, context: context, runID: input.runID)
+            }
             out.plans = set.plans
             out.presentationOrder = set.presentationOrder
             out.diversity = set.distances
@@ -130,6 +136,127 @@ public struct ArtDirector: Sendable {
             if input.judgeEnabled { await judge(directions: directions, input: input, context: context, out: &out) }
         }
         return out
+    }
+
+    /// The editor's cut (2026-12-10). Every failure a blind reviewer found in the finished options
+    /// (judge-1: a dark ride split across two slides, a tin roof in fog, the cluttered take of a
+    /// portrait, the same arms-wide pose twice, a murky line-up as the closer) is plain to anyone
+    /// who looks at the post, and no stage looked at it. One call sees each option's photos in slide
+    /// order and names the ones to cut; cuts leave the direction's moments, so the composer can
+    /// reach the moment's other frames. Never on an exact set or a kept order.
+    static let editFloor = 5
+
+    private func editorsCut(_ plans: [CarouselPlan], directions: [Direction], input: DirectorInput,
+                            cards: [AssetID: CandidateCard], _ out: inout DirectorOutput) async -> [Direction]? {
+        guard !input.exactSet, !input.keepOrder, !directions.isEmpty, let prompt = load("edit.system", &out) else { return nil }
+        let options = plans.filter { !$0.isBaseline && $0.direction != nil }
+        guard !options.isEmpty else { return nil }
+        var content: [ContentPart] = [.text("\(options.count) options follow. Each photo is introduced by its slide and id.")]
+        var shown: Set<AssetID> = []
+        for plan in options {
+            var order: [(id: AssetID, slide: Int, spans: Bool)] = []
+            for (index, slide) in plan.slides.enumerated() {
+                for photo in slide.photos {
+                    if let at = order.firstIndex(where: { $0.id == photo.assetID }) {
+                        if order[at].slide == index { continue }
+                        order[at].spans = true
+                    } else if photo.role != "reference" {
+                        order.append((photo.assetID, index, false))
+                    }
+                }
+            }
+            content.append(.text("Option \(plan.id), \(plan.slides.count) slides:"))
+            for item in order {
+                shown.insert(item.id)
+                let card = cards[item.id]
+                guard let jpeg = card?.planningJPEG ?? card?.triageJPEG else {
+                    content.append(.text("slide \(item.slide + 1): id \(item.id.rawValue) (no image)")); continue
+                }
+                // A split photo is judged as the viewer swipes it: two slides, each half on its own
+                // (a misty scene split into a lone roof and a lone tree, judge-1).
+                if item.spans, let (left, right) = Self.halves(jpeg) {
+                    content.append(.text("slides \(item.slide + 1) and \(item.slide + 2): id \(item.id.rawValue), one photo split across two slides. Each half below is a slide of its own; if either half has nothing to look at, cut the photo as a misfire."))
+                    content.append(.image(jpeg: left, assetID: item.id, detail: "low"))
+                    content.append(.image(jpeg: right, assetID: item.id, detail: "low"))
+                } else {
+                    content.append(.text("slide \(item.slide + 1): id \(item.id.rawValue)"))
+                    content.append(.image(jpeg: jpeg, assetID: item.id, detail: "low"))
+                }
+            }
+        }
+        let ids = Array(shown).sorted { $0.rawValue < $1.rawValue }
+        guard let text = await call("edit", prompt, content, Schemas.edit(options: options.map(\.id), ids: ids),
+                                    reasoning: "low", &out, candidates: ids.count),
+              let decoded = try? JSONDecoder().decode(EditEnvelope.self, from: Data(text.utf8)) else { return nil }
+        var edited = directions
+        var changed = false
+        for verdict in decoded.options {
+            guard let plan = options.first(where: { $0.id == verdict.option }),
+                  let index = Int(verdict.option.dropFirst()).map({ $0 - 1 }), edited.indices.contains(index) else { continue }
+            let photos = Set(plan.photoAssetIDs)
+            var direction = edited[index]
+            var touched = false
+            // At most a third of what the option shows, never its cover, and the moments keep enough
+            // frames to make a post.
+            let budget = max(1, photos.count / 3)
+            var cuts: [AssetID] = []
+            for cut in verdict.cuts.map(\.photo) where photos.contains(cut) && cut != plan.coverAssetID && !cuts.contains(cut) {
+                let remaining = direction.moments.flatMap(\.photos).filter { !cuts.contains($0) && $0 != cut }
+                guard cuts.count < budget, remaining.count >= Self.editFloor else { break }
+                cuts.append(cut)
+            }
+            if !cuts.isEmpty {
+                direction.moments = direction.moments.compactMap { moment in
+                    var moment = moment
+                    moment.photos.removeAll(where: cuts.contains)
+                    moment.mustInclude.removeAll(where: cuts.contains)
+                    guard !moment.photos.isEmpty else { return nil }
+                    if moment.photos.count < moment.sizeRange.lowerBound { moment.size = moment.photos.count == 1 ? "1" : "few" }
+                    return moment
+                }
+                direction.orderedAssetIDs = direction.moments.isEmpty
+                    ? direction.orderedAssetIDs.filter { !cuts.contains($0) } : direction.moments.flatMap(\.photos)
+                direction.keepTogether = direction.keepTogether.map { $0.filter { !cuts.contains($0) } }.filter { $0.count >= 2 }
+                direction.emphasisAssetIDs.removeAll(where: cuts.contains)
+                direction.coverCandidates.removeAll(where: cuts.contains)
+                touched = true
+            }
+            let better = AssetID(rawValue: verdict.betterCover)
+            if !verdict.betterCover.isEmpty, photos.contains(better), direction.orderedAssetIDs.contains(better),
+               better != plan.coverAssetID {
+                direction.coverAssetID = better
+                direction.coverCandidates = [better] + direction.coverCandidates.filter { $0 != better }
+                touched = true
+            }
+            if touched {
+                changed = true
+                let reasons = verdict.cuts.filter { cuts.contains($0.photo) }.map(\.reason)
+                out.warnings.append("\(verdict.option): editor cut \(cuts.count) (\(reasons.joined(separator: ", ")))"
+                    + (direction.coverAssetID != edited[index].coverAssetID ? ", new cover" : ""))
+            }
+            edited[index] = direction
+        }
+        return changed ? edited : nil
+    }
+
+    /// The two 4:5 halves of a photo split across two slides: a centred 8:5 crop cut down the middle.
+    static func halves(_ jpeg: Data) -> (Data, Data)? {
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let w = Double(image.width), h = Double(image.height), target = 1.6
+        let crop = w / h > target ? CGRect(x: (w - h * target) / 2, y: 0, width: h * target, height: h)
+                                  : CGRect(x: 0, y: (h - w / target) / 2, width: w, height: w / target)
+        func encode(_ rect: CGRect) -> Data? {
+            guard let part = image.cropping(to: rect.integral) else { return nil }
+            let data = NSMutableData()
+            guard let dest = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(dest, part, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+            return CGImageDestinationFinalize(dest) ? data as Data : nil
+        }
+        let half = crop.width / 2
+        guard let left = encode(CGRect(x: crop.minX, y: crop.minY, width: half, height: crop.height)),
+              let right = encode(CGRect(x: crop.minX + half, y: crop.minY, width: half, height: crop.height)) else { return nil }
+        return (left, right)
     }
 
     /// A brief is thin when its photos that look good edge to edge (visual 4+, people not coming
@@ -385,12 +512,13 @@ public struct ArtDirector: Sendable {
     }
 
     /// How long the story should run when the owner gave no slide count. A trip of several days
-    /// is told across its days and places; one afternoon stays short.
+    /// is told across its days and places; one afternoon stays short. The owner said yes to a trip of
+    /// 9-10 photos over 13-14 slides (r21t); 10-15 photos gave 17 slides (runs-i2 c1, 2026-12-10).
     static func lengthAdvice(days: Int?) -> String {
         switch days ?? 1 {
         case ...1: return "Choose the length yourself: usually 6-10 photos, fewer if the pool is weak."
         case 2: return "These photos span 2 days. Choose the length yourself: usually 8-12 photos, covering both days."
-        default: return "These photos span \(days!) days. Tell the whole stretch, not one afternoon of it: usually 10-15 photos across its days and places, up to 20 when every frame earns its place. Never pad with weak or repeated frames."
+        default: return "These photos span \(days!) days. Tell the whole stretch, not one afternoon of it: usually 9-12 photos across its days and places, never more than 14. Each place gets its best frame or two, not every good one. Never pad with weak or repeated frames."
         }
     }
 
@@ -563,7 +691,8 @@ public struct ArtDirector: Sendable {
         switch stage {
         case "triage", "triage-repair": return 8_000
         case "repair": return 5_000
-        case "planner", "strongest", "retry": return 8_000
+        // Reasoning tokens count against the cap: high reasoning ran out at 8,000 (runs-i3h).
+        case "planner", "strongest", "retry": return PlannerExperiment.reasoning == "low" ? 8_000 : 32_000
         default: return 8_000
         }
     }
@@ -614,6 +743,11 @@ private struct TriageEnvelope: Decodable {
 }
 
 private struct JudgeEnvelope: Decodable { let ranking: [String]; let reasons: [String] }
+private struct EditEnvelope: Decodable {
+    struct Cut: Decodable { let photo: AssetID; let reason: String; let sameAs: String }
+    struct Option: Decodable { let option: String; let cuts: [Cut]; let betterCover: String }
+    let options: [Option]
+}
 private enum JudgeError: Error { case invalid }
 
 /// Latency experiment overrides (docs/reviews/2026-09-27-director-latency.md). Read from the environment on the

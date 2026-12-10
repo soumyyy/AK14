@@ -77,3 +77,11 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 ## Look at the funnel before the ranking (2026-12-10)
 - Two thirds of the roll's moments were cut by a local score before any model saw them; prompt and composer rules could never choose what never arrived.
 - Rule: when selection is the complaint, print how many moments reach each stage and look at what was cut.
+
+## Look at the slide, not the photo (2026-12-10)
+- "Fog misfires" in judge-1 were the two halves of one well-scored misty photo split across slides. Rubric changes to triage could not touch it, and the editor missed it while it saw the whole photo.
+- Rule: when a slide looks bad, find which photo and which crop or split produced it before changing how photos are scored.
+
+## Cache keys must change when a thumbnail size does (2026-12-10)
+- Raising the triage tier to 384 px kept serving cached 160 px files, so the first test of it measured nothing.
+- Rule: after changing any thumbnail size, check one cached file's pixel size before reading results.

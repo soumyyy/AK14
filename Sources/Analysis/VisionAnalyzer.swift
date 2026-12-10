@@ -7,7 +7,7 @@ import Vision
 /// Extracts local features from an analysis-tier thumbnail. Each Vision request is isolated:
 /// a failure is recorded in `failures` and the remaining features are still produced.
 public struct VisionAnalyzer: PhotoAnalyzing {
-    public static let version = "vision-4"
+    public static let version = "vision-5"
     public let cacheRoot: URL
 
     public init(cacheRoot: URL) { self.cacheRoot = cacheRoot }
@@ -49,6 +49,27 @@ public struct VisionAnalyzer: PhotoAnalyzing {
             let humans = try await handler.perform(DetectHumanRectanglesRequest())
             f.humans = humans.map { UnitRect(visionRect: $0.boundingBox.cgRect) }
         } catch { f.failures[FeatureName.humans.rawValue] = "\(error)" }
+
+        do {
+            let observations = try await handler.perform(DetectHumanBodyPoseRequest())
+            let poses = observations.compactMap { observation -> (area: Double, joints: PoseJoints)? in
+                let points = observation.allJoints().filter { $0.value.confidence > 0 }
+                guard let minX = points.values.map({ Double($0.location.x) }).min(),
+                      let maxX = points.values.map({ Double($0.location.x) }).max(),
+                      let minY = points.values.map({ Double($0.location.y) }).min(),
+                      let maxY = points.values.map({ Double($0.location.y) }).max() else { return nil }
+                func point(_ key: HumanBodyPoseObservation.JointName) -> UnitPoint? {
+                    guard let p = points[key], p.confidence > 0 else { return nil }
+                    return UnitPoint(x: Double(p.location.x), y: 1 - Double(p.location.y))
+                }
+                let joints = PoseJoints(neck: point(.neck), hip: point(.root),
+                                        leftShoulder: point(.leftShoulder), rightShoulder: point(.rightShoulder),
+                                        leftElbow: point(.leftElbow), rightElbow: point(.rightElbow),
+                                        leftWrist: point(.leftWrist), rightWrist: point(.rightWrist))
+                return ((maxX - minX) * (maxY - minY), joints)
+            }
+            f.pose = poses.max { $0.area < $1.area }?.joints
+        } catch { f.failures[FeatureName.pose.rawValue] = "\(error)" }
 
         do {
             let saliency = try await handler.perform(GenerateAttentionBasedSaliencyImageRequest())
