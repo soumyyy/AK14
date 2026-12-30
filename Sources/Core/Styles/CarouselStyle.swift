@@ -1,0 +1,63 @@
+import Foundation
+
+/// A finished look. It takes the photos of a story and lays out one continuous strip, ready to post or to open
+/// in the editor.
+public struct CarouselStyle: Sendable, Identifiable {
+    public let id: String
+    public let name: String
+    /// One line on what it looks like.
+    public let blurb: String
+    /// The fewest photos it can make a post from.
+    var least = 1
+    /// How much this story suits the look, 0…1.
+    let suits: @Sendable (StyleStory) -> Double
+    let layout: @Sendable (inout Board) -> Void
+
+    public func compose(_ story: StyleStory) -> CanvasDocument {
+        var board = Board(story, style: id)
+        layout(&board)
+        return board.document(style: id)
+    }
+}
+
+public enum StyleLibrary {
+    public static let version = "styles-1"
+    public static let all: [CarouselStyle] = [
+        cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
+    ]
+    public static func style(_ id: String) -> CarouselStyle? { all.first { $0.id == id } }
+
+    /// Every look this story can carry, laid out and ready to render, best first. With an exact set, only looks
+    /// that place every photo count.
+    public static func documents(for story: StyleStory, exact: Bool = false) -> [(style: CarouselStyle, document: CanvasDocument)] {
+        ranked(for: story).compactMap { style in
+            let document = style.compose(story)
+            guard document.slideCount > 0, !document.layers.isEmpty else { return nil }
+            if exact, !Set(story.photos.map(\.id)).isSubset(of: Set(document.layers.filter { $0.kind == .photo }.compactMap(\.assetID))) { return nil }
+            return (style, document)
+        }
+    }
+
+    /// Styles in the order to offer them: best for these photos first. A look the photos cannot carry is left out.
+    public static func ranked(for story: StyleStory) -> [CarouselStyle] {
+        var scored: [(order: Int, style: CarouselStyle, score: Double)] = []
+        for (order, style) in all.enumerated() where story.photos.count >= style.least {
+            let score = style.suits(story)
+            if score > 0 { scored.append((order, style, score)) }
+        }
+        scored.sort { $0.score == $1.score ? $0.order < $1.order : $0.score > $1.score }
+        return scored.map(\.style)
+    }
+}
+
+extension StyleStory {
+    func share(_ kind: StylePhoto.Kind) -> Double { Double(photos.filter { $0.kind == kind }.count) / Double(max(1, photos.count)) }
+    /// Photos with a face big enough to crop to on its own.
+    var portraits: [StylePhoto] {
+        (photos + bench).filter { p in p.faces.contains { $0.box.height * Double(p.pixelHeight) >= 170 } }
+    }
+    var darkness: Double {
+        let l = photos.compactMap { $0.features?.meanLuminance }
+        return l.isEmpty ? 0 : 1 - l.reduce(0, +) / Double(l.count)
+    }
+}

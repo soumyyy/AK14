@@ -28,6 +28,7 @@ enum Command: Equatable {
     case run(RunOptions)
     case report(runDirectory: URL)
     case rerender(runDirectory: URL, source: URL, seed: UInt64?, recompose: Bool)
+    case styles(StylesOptions)
     case tasteReview(runDirectories: [URL], source: URL, out: URL, cache: URL)
     case tasteVerdict(directory: URL, run: String, option: String, stage: String, rating: String, tags: [String], note: String?, rater: String)
     case tasteSummary(directory: URL, rater: String?)
@@ -91,6 +92,7 @@ enum Arguments {
       ak14 eval label <evalDir> --rater <name>
       ak14 eval import <evalDir> <labels.json>
       ak14 eval score <evalDir> [--stage split|selection|cover|layout|engine]
+      ak14 styles <folder> --out <dir> [--plan <runDir>] [--only id,id] [--scale 0.1-1] [--limit N] [--aspect 4:5|3:4] [--exact] [--cache DIR]
       ak14 taste review <runDir>… --source <folder> --out <dir> [--cache DIR]
       ak14 taste verdict <dir> <runID> <option> yes|almost|no [--stage before|after] [--tags a,b] [--note TEXT] [--rater NAME]
       ak14 taste summary <dir> [--rater NAME]
@@ -125,6 +127,8 @@ enum Arguments {
         }
 
         switch command {
+        case "styles":
+            return .styles(try StylesOptions.parse(rest, cwd: cwd))
         case "taste":
             guard let action = rest.first else { throw ArgumentError.unknownCommand("taste") }
             rest.removeFirst()

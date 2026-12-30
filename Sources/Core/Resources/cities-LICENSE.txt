@@ -1,0 +1,4 @@
+cities.tsv is derived from the GeoNames "cities15000" and "admin1CodesASCII" files
+(https://www.geonames.org), licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: columns reduced to name,
+latitude, longitude, population, region and country; city sections (PPLX) removed.

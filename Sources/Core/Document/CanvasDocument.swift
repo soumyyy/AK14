@@ -23,7 +23,20 @@ public enum Fill: Codable, Sendable, Equatable {
     }
 }
 
-public enum Mask: String, Codable, Sendable { case rect, rounded, torn }
+/// `cutout` keeps only the subject Vision lifts out of the crop; `border` then draws a white die-cut edge around it.
+public enum Mask: String, Codable, Sendable { case rect, rounded, torn, arch, circle, cutout }
+/// The paper a photo is printed on. The frame stays the picture itself; the mount is drawn outside it.
+public enum PhotoMount: String, Codable, Sendable {
+    case polaroid, print, stamp
+    /// Extra paper around the picture (left/right, top, bottom) as a fraction of the picture's width.
+    public var margins: (side: Double, top: Double, bottom: Double) {
+        switch self {
+        case .polaroid: (0.06, 0.06, 0.21)
+        case .print: (0.035, 0.035, 0.035)
+        case .stamp: (0.06, 0.06, 0.06)
+        }
+    }
+}
 public struct DocumentSlice: Codable, Sendable, Equatable { public var x, y, width, height: Double }
 public struct PhotoAdjustments: Codable, Sendable, Equatable {
     public var exposure: Double = 0, contrast: Double = 0, warmth: Double = 0, saturation: Double = 0
@@ -56,12 +69,14 @@ public struct DocumentLayer: Codable, Sendable, Equatable {
     public var textRole: String?, lineCount: Int?
     public var stickerTint: String?, shapeKind: String?, fill: String?, stroke: String?, textureBlend: String?, intensity: Double?
     public var frameAssetID: String?
+    /// Photo paper. On a polaroid, `string` is the caption written under the picture.
+    public var mount: PhotoMount?, mountColour: String?
     public init(id: String, kind: Kind, frame: UnitRect, rotation: Double = 0, z: Int = 0, opacity: Double = 1, locked: Bool = false, slideHint: Int? = nil,
                 assetID: AssetID? = nil, crop: UnitRect? = nil, adjustments: PhotoAdjustments? = nil, border: Double = 0, shadow: Bool = false, mask: Mask? = nil,
                 cornerRadius: Double? = nil,
                 string: String? = nil, fontID: String? = nil, size: Double? = nil, colour: String? = nil, alignment: String? = nil, tracking: Double? = nil, lineHeight: Double? = nil,
                 stickerTint: String? = nil, shapeKind: String? = nil, fill: String? = nil, stroke: String? = nil, textureBlend: String? = nil, intensity: Double? = nil, frameAssetID: String? = nil,
-                textRole: String? = nil, lineCount: Int? = nil) {
+                textRole: String? = nil, lineCount: Int? = nil, mount: PhotoMount? = nil, mountColour: String? = nil) {
         self.id=id; self.kind=kind; self.frame=frame; self.rotation=rotation; self.z=z; self.opacity=opacity; self.locked=locked; self.slideHint=slideHint
         self.assetID=assetID; self.crop=crop; self.adjustments=adjustments; self.border=border; self.shadow=shadow; self.mask=mask
         self.cornerRadius = cornerRadius
@@ -69,6 +84,7 @@ public struct DocumentLayer: Codable, Sendable, Equatable {
         self.stickerTint=stickerTint; self.shapeKind=shapeKind; self.fill=fill; self.stroke=stroke; self.textureBlend=textureBlend; self.intensity=intensity
         self.frameAssetID=frameAssetID
         self.textRole=textRole; self.lineCount=lineCount
+        self.mount=mount; self.mountColour=mountColour
     }
 }
 public struct CanvasDocument: Codable, Sendable, Equatable {
@@ -83,9 +99,26 @@ public struct CanvasDocument: Codable, Sendable, Equatable {
     }
     public func layers(onSlide index: Int) -> [DocumentLayer] {
         let selected = seamless
-            ? layers.filter { $0.frame.x < Double(index + 1) / Double(slideCount) && $0.frame.x + $0.frame.width > Double(index) / Double(slideCount) }
+            ? layers.filter { let reach = horizontalReach($0); return reach.lowerBound < Double(index + 1) / Double(slideCount) && reach.upperBound > Double(index) / Double(slideCount) }
             : layers.filter { $0.slideHint == index }
         return selected.sorted { $0.z < $1.z }
+    }
+    /// One strip where every object is a single layer, however many slides it crosses. Older seamless documents
+    /// split a photo into one fragment per slide, and those fragments must stay put.
+    public var isSingleStrip: Bool { templateID?.hasPrefix("style.") == true }
+    /// The document-space span a layer paints, counting its rotation, its paper and its shadow. The bare frame
+    /// is not enough: a tilted print whose frame stops short of a cut still puts a corner on the next slide.
+    public func horizontalReach(_ layer: DocumentLayer) -> ClosedRange<Double> {
+        let docWidth = Double(aspect.exportWidth) * Double(max(1, slideCount)), docHeight = Double(aspect.exportHeight)
+        let width = layer.frame.width * docWidth, height = layer.frame.height * docHeight
+        let margins = layer.mount?.margins ?? (side: 0, top: 0, bottom: 0)
+        let border = layer.kind == .photo ? layer.border * Double(aspect.exportWidth) : 0
+        let w = width * (1 + 2 * margins.side) + 2 * border
+        let h = height + width * 2 * max(margins.top, margins.bottom) + 2 * border
+        let angle = layer.rotation * .pi / 180
+        let half = (abs(cos(angle)) * w + abs(sin(angle)) * h) / 2 + (layer.shadow ? 24 : 0)
+        let centre = (layer.frame.x + layer.frame.width / 2) * docWidth
+        return ((centre - half) / docWidth)...((centre + half) / docWidth)
     }
     public func sliceGeometry(forSlide index: Int) -> DocumentSlice {
         let width = Double(aspect.exportWidth)

@@ -5,9 +5,16 @@ import Foundation
 public enum BundledFonts {
     private static let names: [String: String] = register()
 
+    /// "font-inter@700" asks a variable font for a weight; plain ids keep the font's default.
     public static func font(id: String, size: Double) -> CTFont {
-        let name = names[id] ?? (id == "DSEG7Classic-Bold" ? id : "Inter-Regular")
-        return CTFontCreateWithName(name as CFString, CGFloat(size), nil)
+        let parts = id.split(separator: "@", maxSplits: 1).map(String.init)
+        let base = parts.first ?? id
+        let name = names[base] ?? (base == "DSEG7Classic-Bold" ? base : "Inter-Regular")
+        let font = CTFontCreateWithName(name as CFString, CGFloat(size), nil)
+        guard parts.count == 2, let weight = Double(parts[1]) else { return font }
+        let axis = 0x77676874 as NSNumber // 'wght'
+        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontVariationAttribute: [axis: weight]] as CFDictionary)
+        return CTFontCreateCopyWithAttributes(font, CGFloat(size), nil, descriptor)
     }
 
     /// Every asset-manifest font id that registered successfully with Core Text, for tests that need to

@@ -14,8 +14,11 @@ enum GroundTone {
     }
 
     static func color(_ raw: String, photos: [AssetID: PhotoRecord], sourceFolder: URL) -> CGColor? {
+        color(raw, photos: photos) { sourceFolder.appending(path: $0.sourceRelativePaths[0]) }
+    }
+    static func color(_ raw: String, photos: [AssetID: PhotoRecord], source: (PhotoRecord) -> URL) -> CGColor? {
         guard let (asset, deep) = parse(raw), let record = photos[asset],
-              let image = try? CarouselRenderer.decodeCropped(sourceFolder.appending(path: record.sourceRelativePaths[0]),
+              let image = try? CarouselRenderer.decodeCropped(source(record),
                                                               record: record, crop: UnitRect(x: 0, y: 0, width: 1, height: 1),
                                                               frame: CGSize(width: 64, height: 64)) else { return nil }
         return color(of: image, deep: deep)

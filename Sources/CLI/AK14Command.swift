@@ -40,6 +40,8 @@ struct AK14Command {
                 print("Also delete: the participant's intake photo folder, any folders you exported slides to, and Studio's remembered source folder (Runs > Source folder… is per run).")
             case .versions:
                 for (k, v) in Versions.all.sorted(by: { $0.key < $1.key }) { print("\(k)\t\(v)") }
+            case .styles(let options):
+                print(try await StylesCommand.run(options).path)
             case .tasteReview(let dirs, let source, let out, let cache):
                 print(try TasteCommand.review(runDirectories: dirs, source: source, out: out, cache: cache))
             case .tasteVerdict(let dir, let run, let option, let stage, let rating, let tags, let note, let rater):
@@ -112,7 +114,7 @@ enum Versions {
                  "manifestSchema": "\(RunManifest.currentSchemaVersion)", "reduction": ReductionConfig().version,
                  "pricing": Pricing.version, "model": ResponsesClient(transport: OpenAITransport(apiKey: "")).model,
                  "resolver": ResolvedCarousel.resolverVersion, "composer": ComposerEngine.version, "renderer": CarouselRenderer.version,
-                 "disclosure": Disclosure.version]
+                 "disclosure": Disclosure.version, "styles": StyleLibrary.version]
         for name in ["triage.system", "planner.system", "repair.system", "mutation.system"] {
             v["prompt:\(name)"] = (try? Prompts.load(name).version) ?? "missing"
         }

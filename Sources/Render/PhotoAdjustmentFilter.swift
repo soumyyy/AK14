@@ -22,6 +22,14 @@ enum PhotoAdjustmentFilter {
         if a.warmth != 0 {
             ci = ci.applyingFilter("CITemperatureAndTint", parameters: ["inputNeutral": CIVector(x: 6500 + a.warmth * 1000, y: 0)])
         }
+        // Print film: lifted blacks, a softer top end and a little less colour.
+        if a.filmLook != 0 {
+            let f = CGFloat(min(1, max(0, a.filmLook)))
+            ci = ci.applyingFilter("CIToneCurve", parameters: [
+                "inputPoint0": CIVector(x: 0, y: 0.075 * f), "inputPoint1": CIVector(x: 0.25, y: 0.25 + 0.01 * f), "inputPoint2": CIVector(x: 0.5, y: 0.5 + 0.02 * f),
+                "inputPoint3": CIVector(x: 0.75, y: 0.75 + 0.015 * f), "inputPoint4": CIVector(x: 1, y: 1 - 0.045 * f)])
+                .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1 - 0.1 * f])
+        }
         let extent = ci.extent
         if a.straighten != 0 {
             // Turn about the centre, then zoom until the turned picture covers the original rectangle.
