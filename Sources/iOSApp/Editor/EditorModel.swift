@@ -124,6 +124,7 @@ final class EditorModel {
         if undoStack.count > 50 { undoStack.removeFirst() }
         redoStack.removeAll()
         edit(&document)
+        if let layerID { keepTwinsTogether(old: old, layerID: layerID) }
         let layer = document.layers.first { $0.id == layerID }
         // Photos this edit took out of the carousel (deleted, replaced, or on a removed slide) are
         // logged by id: they are what the taste profile learns as cut.
@@ -137,6 +138,20 @@ final class EditorModel {
         scheduleSave()
         let affected = affectedSlides(old: old, new: document, layerID: layerID, structural: structural)
         requestPreview(slides: affected, prioritySlide: visibleSlide)
+    }
+
+    /// A title can stand between a photo and a cut-out of the same photo. They are one picture to the person
+    /// editing, so whatever happens to one happens to the other.
+    private func keepTwinsTogether(old: CanvasDocument, layerID: String) {
+        guard let before = old.layers.first(where: { $0.id == layerID }), before.kind == .photo else { return }
+        let twins = Set(old.layers.filter { $0.id != layerID && $0.kind == .photo && $0.assetID == before.assetID && $0.frame == before.frame }.map(\.id))
+        guard !twins.isEmpty else { return }
+        guard let after = document.layers.first(where: { $0.id == layerID }) else { document.layers.removeAll { twins.contains($0.id) }; return }
+        for index in document.layers.indices where twins.contains(document.layers[index].id) {
+            document.layers[index].assetID = after.assetID; document.layers[index].crop = after.crop
+            document.layers[index].adjustments = after.adjustments
+            document.layers[index].frame = after.frame; document.layers[index].rotation = after.rotation
+        }
     }
 
     func textLayer(on slide: Int) -> DocumentLayer? {

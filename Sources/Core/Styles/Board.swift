@@ -85,7 +85,8 @@ struct Board {
     mutating func newDay(_ photo: StylePhoto?) -> StoryFacts.Day? {
         guard let number = photo?.day, number > announced, let day = story.facts.day(number) else { return nil }
         announced = number
-        return day
+        // Named for where this photo was taken; a day can start in one town and end in another.
+        return StoryFacts.Day(number: day.number, date: day.date, town: photo?.town ?? day.town, photoCount: day.photoCount, first: day.first, last: day.last)
     }
     /// The waiting photos a look may choose from right now: only the next one when the order is fixed.
     func upcoming(_ count: Int) -> ArraySlice<StylePhoto> { queue.prefix(story.keepOrder ? 1 : count) }
@@ -245,13 +246,14 @@ struct Board {
     /// A rough width for a sentence set in the interface face.
     static func width(_ s: String, _ size: Double) -> Double { s.reduce(0) { $0 + ("iljt.,'!:| ’".contains($1) ? 0.3 : "mwMW".contains($1) ? 0.86 : 0.56) } * size }
 
+    /// `under` puts backing paper below every photo on the strip, including the ones on the slide before.
     @discardableResult
     mutating func art(_ id: String, _ box: Box, rotation: Double = 0, text: String? = nil, tint: String? = nil, font: String? = nil,
-                      opacity: Double = 1, blend: String? = nil, counts: Bool = false) -> Box {
+                      opacity: Double = 1, blend: String? = nil, counts: Bool = false, under: Bool = false) -> Box {
         // Bands and routes belong to the page, not to the hand that rearranges it.
         let fixed = ["airmail", "sprockets", "checker", "trail", "viewfinder"].contains(id)
         layers.append(DocumentLayer(id: nextID("art"), kind: .sticker, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h), rotation: rotation,
-                                    z: nextZ(), opacity: opacity, locked: fixed, assetID: AssetID(rawValue: "art-\(id)"), string: text, fontID: font,
+                                    z: under ? nextZ() - 100_000 : nextZ(), opacity: opacity, locked: fixed, assetID: AssetID(rawValue: "art-\(id)"), string: text, fontID: font,
                                     stickerTint: tint, textureBlend: blend))
         if counts { words.append(box) }
         return box

@@ -115,8 +115,8 @@ extension StyleLibrary {
         let pinks = ["#EFA9B4", "#A9C7DD", "#F2D06B", "#B7CDA4", "#E8A07C"]
         var x = b.addSlide("ground:kraft")
         // Cover: one big polaroid, the title in fat serif, the dates on a ticket.
-        b.art("sheet-torn", Box(x: x + 430, y: 40, w: 700, h: 620), rotation: 3, tint: pinks[0])
-        b.art("sheet-grid", Box(x: x - 50, y: H * 0.42, w: 700, h: H * 0.5), rotation: -3)
+        b.art("sheet-torn", Box(x: x + 430, y: 40, w: 700, h: 620), rotation: 3, tint: pinks[0], under: true)
+        b.art("sheet-grid", Box(x: x - 50, y: H * 0.42, w: 700, h: H * 0.5), rotation: -3, under: true)
         let title = facts.title
         b.line(title, font: "font-fraunces@900", Box(x: x + 60, y: 78, w: 900, h: 190), colour: "#23402F", align: "left", size: 190, role: "title")
         if let range = facts.range { b.line(range.lowercased(), font: "font-caveatbrush", Box(x: x + 66, y: 262, w: 640, h: 74), colour: "#23402F", align: "left", size: 66) }
@@ -133,8 +133,8 @@ extension StyleLibrary {
             x = b.addSlide("ground:kraft"); flip.toggle(); count += 1
             let colour = pinks[count % pinks.count]
             // Papers first; the far one always reaches over the cut.
-            b.art(count % 3 == 0 ? "sheet-lined" : "sheet-grid", Box(x: x + (flip ? 360 : -90), y: flip ? 60 : H * 0.36, w: 720, h: H * 0.55), rotation: b.tilt(4))
-            b.art("sheet-torn", Box(x: x + (flip ? -110 : 520), y: flip ? H * 0.5 : 40, w: 660, h: H * 0.42), rotation: b.tilt(5), tint: colour)
+            b.art(count % 3 == 0 ? "sheet-lined" : "sheet-grid", Box(x: x + (flip ? 360 : -90), y: flip ? 60 : H * 0.36, w: 720, h: H * 0.55), rotation: b.tilt(4), under: true)
+            b.art("sheet-torn", Box(x: x + (flip ? -110 : 520), y: flip ? H * 0.5 : 40, w: 660, h: H * 0.42), rotation: b.tilt(5), tint: colour, under: true)
             if count % 4 == 0, let wide = b.take(1.3, ahead: 6, max: 0.22, where: { $0.isWide }) {
                 // One landscape print across the slide, a small one tucked under it.
                 b.photo(wide, Box(x: x + 80, y: H * 0.13, w: 920, h: 690), .init(rotation: b.tilt(2.5), mount: .print))
@@ -172,8 +172,8 @@ extension StyleLibrary {
         // The last page is the receipt: what the trip came to, counted from the roll.
         if b.hasRoom, facts.rollCount > 0 {
             x = b.addSlide("ground:kraft")
-            b.art("sheet-grid", Box(x: x - 80, y: H * 0.3, w: 760, h: H * 0.56), rotation: -4)
-            b.art("sheet-torn", Box(x: x + 480, y: 60, w: 560, h: H * 0.5), rotation: 4, tint: pinks[1])
+            b.art("sheet-grid", Box(x: x - 80, y: H * 0.3, w: 760, h: H * 0.56), rotation: -4, under: true)
+            b.art("sheet-torn", Box(x: x + 480, y: 60, w: 560, h: H * 0.5), rotation: 4, tint: pinks[1], under: true)
             var rows = [facts.title.uppercased(), facts.range ?? "", "-"]
             for day in facts.days.prefix(6) { rows.append("\(day.short)\t\(day.photoCount) photos") }
             rows += ["-", "TOTAL\t\(facts.days.reduce(0) { $0 + $1.photoCount })"]
