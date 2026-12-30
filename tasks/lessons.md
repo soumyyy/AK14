@@ -85,3 +85,10 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 ## Cache keys must change when a thumbnail size does (2026-12-10)
 - Raising the triage tier to 384 px kept serving cached 160 px files, so the first test of it measured nothing.
 - Rule: after changing any thumbnail size, check one cached file's pixel size before reading results.
+
+## Compare with the bar, not with the last version (2026-12-30)
+- Six weeks of ratings compared the engine with itself. Each round got safer and plainer, and none was near the product the owner had in mind.
+- Rule: at the start of any taste work, put the current output next to the named reference in one image. If they are different kinds of thing, change the kind before tuning weights.
+
+## Try the smallest and the strictest input (2026-12-30)
+- Every look rendered well on 26 photos; nine photos in a fixed order crashed one. Test 1, 2, 3 and odd counts, and keep-order, before calling a layout done.

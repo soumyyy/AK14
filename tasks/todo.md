@@ -636,3 +636,15 @@ a seam, strongest frame first, quiet closer, varied shot scale, shared mood, 6-1
 - Blocked: the OpenAI account ran out of credits mid-eval (HTTP 429); fresh runs need credits.
 - Open (judge-2): the same weak frames recur (fog shed, a man reclining against blank fog, a harsh sun selfie, the cluttered meditation take) because triage scores them 4-5; a stronger judge of the candidate pool is the likely next lever (owner decision on model and cost).
 - Offline pool test: Neon marked 14 of 40 candidates as rejects; removing them barely changed c1/c2, and Neon's own best-8 closed on the fence line-up it had criticised. A stronger pool judge is not a clear win; the remaining gap is near judge noise on this roll. Next signal should be owner ratings of eval new-1..3 / v2-1.
+
+## Style library (2026-12-30)
+Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://trycarouselai.com/ (its carousels are the bar).
+- [x] Canvas document: photo papers, cut-outs, tilted objects drawn on both sides of a cut
+- [x] Twelve looks on one safe board; own art; offline town names; facts counted from the roll
+- [x] `ak14 styles`: every look on IMG/ (458 photos) in about 24 s with no model call
+- [x] App: looks as covers, drafts sharpened on open, objects movable across cuts, sticker sheet with cut-outs
+- [x] E2E: four tests over every look, ten sizes, two aspects, both orders
+- [ ] On the iPhone: tap through the looks and time the draft stage (install dropped the connection on 2026-12-30)
+- [ ] Owner rates the looks; cut or rebuild the weak ones
+### Review
+- Suite 211 of 212 (the known timing guard) before the four new tests, which pass. Device build succeeds.
