@@ -145,6 +145,14 @@ extension StyleLibrary {
                 if let note = voice.note(wide) { b.pin("sticky", w: 230, h: 230, at: [(x + (flip ? 260 : 800), H - 240)], rotation: b.tilt(6), text: Self.wrap(note), tint: "#F7DE6E") }
                 continue
             }
+            if b.queue.count == 1, let last = b.take(0.86, ahead: 1) {
+                // One left over gets the page to itself.
+                let w = 720.0, h = min(w / 0.86, H - 420)
+                b.photo(last, Box(x: x + (W - w) / 2, y: 130, w: w, h: h), .init(rotation: b.tilt(3), mount: .polaroid, caption: voice.caption(last)))
+                b.art("washi-stripe", Box(x: x + W / 2 - 130, y: 72, w: 260, h: 62), rotation: b.tilt(5), tint: "#7FA98C")
+                b.pin("daisy", w: 180, h: 180, at: [(x + 150, H - 130)], rotation: -10)
+                continue
+            }
             let back = b.take(0.84, ahead: 4), front = b.take(0.84, ahead: 4)
             let bw = 520.0, bh = bw / 0.84, fw = 450.0, fh = fw / 0.86
             if let back { b.photo(back, Box(x: x + (flip ? 496 : 64), y: 96, w: bw, h: bh), .init(rotation: flip ? 3.5 : -3.5, mount: .polaroid, caption: voice.caption(back))) }

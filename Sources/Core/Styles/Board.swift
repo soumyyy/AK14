@@ -85,8 +85,8 @@ struct Board {
     mutating func newDay(_ photo: StylePhoto?) -> StoryFacts.Day? {
         guard let number = photo?.day, number > announced, let day = story.facts.day(number) else { return nil }
         announced = number
-        // Named for where this photo was taken; a day can start in one town and end in another.
-        return StoryFacts.Day(number: day.number, date: day.date, town: photo?.town ?? day.town, photoCount: day.photoCount, first: day.first, last: day.last)
+        // Named for where this photo was taken, or not at all: a day can start in one town and end in another.
+        return StoryFacts.Day(number: day.number, date: day.date, town: photo?.town, photoCount: day.photoCount, first: day.first, last: day.last)
     }
     /// The waiting photos a look may choose from right now: only the next one when the order is fixed.
     func upcoming(_ count: Int) -> ArraySlice<StylePhoto> { queue.prefix(story.keepOrder ? 1 : count) }
