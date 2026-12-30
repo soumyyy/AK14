@@ -653,5 +653,6 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] Themes and pages in `themes.json`; one engine; 12 themes (Monograph, Index, Linen, City Guide, Silver, Concrete, Noir, Oxblood, Forest, Nocturne, Checker, Feed)
 - [x] Merged Camera Roll, Ticket Stub, Sunday Paper and Riso (Neon)
 - [x] Mood on every look; mood filter in the app; rough drafts from existing thumbnails
-- [ ] Serve `themes.json` from the Worker so looks ship without a release (needs owner go-ahead to deploy)
+- [x] Serve `themes.json` from the Worker so looks ship without a release (deployed 2026-12-30 with the owner's go-ahead; `npm run publish-themes`)
+- [ ] The Worker's schema allowlist lacks `edit`, so the editor's-cut stage added on 2026-12-10 is refused for app runs that use the model. Needs owner go-ahead: it adds one paid call per run.
 - [ ] On the iPhone: check the mood filter and time the draft stage for 28 looks

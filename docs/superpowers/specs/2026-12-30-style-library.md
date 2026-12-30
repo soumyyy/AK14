@@ -46,7 +46,7 @@ Every look has a mood (quiet, editorial, after dark, bold, playful, retro). The 
 
 **17V28.** The rules for grown-up pages came from studying its finished templates: small photos on open space, one script word against a plain face, tiny typewriter captions, deep grounds, black and white, no cartoon stickers. The pages here are our own; none of its images, text or template geometry is used in themes. The 196 imported pages were considered, but in 4:5 most are the same 2x2 grid.
 
-**Next step for scale:** serve `themes.json` from the Worker beside the style config, so new looks reach installed apps without a release. Not built.
+**Delivery.** The Worker serves `themes.json` at `/v1/themes`, and the app asks for it at launch (`ThemeUpdates`). See `backend/worker/README.md`.
 
 ## Adding a look
 

@@ -32,3 +32,16 @@ Run these from `backend/worker`:
 To add an invite, generate another token and add its hash to `INVITE_TOKEN_HASHES`; to revoke one, remove its hash. Daily request and spend caps apply per invite hash or session user ID, per UTC day. The monthly run cap applies to requests using the `planner` schema, per user and UTC month. `POST /v1/events` accepts up to 100 allow-listed events per batch, with flat string/number properties (up to 12 keys); event names and daily aggregates are stored in KV. `GET /v1/admin/metrics?days=7` requires `Authorization: Bearer <ADMIN_TOKEN>`. Structured logs contain user ID hashes, aggregate batch sizes, and model usage, never request content, photos, Apple subjects, or email. Cost uses gpt-6-luna rates of $0.10 per million uncached input tokens, $0.01 per million cached input tokens, and $0.50 per million output tokens.
 
 `GET /health` and `GET /v1/config` do not need an invite. Responses requests are restricted to AK14's bounded schema, image, output and model shape, and set `store: false`.
+
+## Themes
+
+`GET /v1/themes` needs no token and serves the theme file every installed app checks at launch. It returns the copy published in KV (`themes:v1` in `AK14_ASSETS`), or the copy deployed with the Worker when nothing sound is published.
+
+To ship a new look without an app release:
+
+1. Edit `Sources/Core/Resources/themes.json`. Render it on real photos: `ak14 styles <folder> --out <dir> --only <theme-id>`.
+2. Run `npm run publish-themes`. The app's own rules check the file first, and a file with any problem is not published.
+
+To stop offering a look, coded ones included, add its id to a top-level `"retired": []` list and publish. To go back to the deployed copy: `npx wrangler kv key delete --remote --binding AK14_ASSETS themes:v1`.
+
+A published copy wins over the deployed one until it is deleted, so publish again after changing the file. Before a deploy, run `npm run sync-themes`; a package test fails when the two copies differ. Installed apps skip any theme that uses a font, mood or field they do not know, so a theme may rely on newer app features. Keep `version` at 1 unless the format itself changes.

@@ -151,6 +151,22 @@ import Testing
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: path)
     }
 
+    /// Runs against the deployed Worker: AK14_LIVE_THEMES=1 swift test --filter theDeployedWorker
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["AK14_LIVE_THEMES"] == "1"))
+    func theDeployedWorkerUpdatesTheApp() async throws {
+        let temp = try TempDirectory(); defer { temp.remove(); ThemeLibrary.install(nil) }
+        let url = try #require(URL(string: "https://ak14-api.soumyamaheshwari1234.workers.dev/v1/themes"))
+        guard case .updated(let count) = await ThemeUpdates.refresh(from: url, savingTo: temp.url) else { Issue.record("no themes arrived"); return }
+        #expect(count >= 12 && ThemeLibrary.current.themes.count == count)
+        #expect(await ThemeUpdates.refresh(from: url, savingTo: temp.url) == .unchanged)
+        // The next launch, offline.
+        ThemeLibrary.install(nil)
+        ThemeUpdates.useSaved(in: temp.url)
+        #expect(ThemeLibrary.current.themes.count == count)
+        #expect(await ThemeUpdates.refresh(from: url.deletingLastPathComponent().appending(path: "nothing-here"), savingTo: temp.url) == .unreachable)
+        #expect(ThemeLibrary.current.themes.count == count)
+    }
+
     @Test func theWorkerServesTheThemesTheAppShips() throws {
         #expect(try Data(contentsOf: Self.source("backend/worker/src/themes.json")) == Data(contentsOf: Self.source("Sources/Core/Resources/themes.json")),
                 "run: npm --prefix backend/worker run sync-themes")
