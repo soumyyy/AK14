@@ -1,0 +1,2245 @@
+{
+ "version": 1,
+ "pages": {
+  "cover-full": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.06,
+      0.4,
+      0.88,
+      0.15
+     ],
+     "face": "display",
+     "size": 0.14,
+     "align": "center",
+     "colour": "ink",
+     "over": true,
+     "alt": [
+      0.08,
+      0.74
+     ]
+    },
+    {
+     "say": "{range}",
+     "box": [
+      0.1,
+      0.93,
+      0.8,
+      0.034
+     ],
+     "face": "text",
+     "size": 0.02,
+     "align": "center",
+     "colour": "ink",
+     "over": true
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-duo": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.5,
+      1,
+      0.5
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.05,
+      0.44,
+      0.5,
+      0.12
+     ],
+     "face": "text",
+     "size": 0.092,
+     "align": "right",
+     "colour": "ink",
+     "over": true,
+     "alt": [
+      0.8
+     ]
+    },
+    {
+     "say": "{month}",
+     "box": [
+      0.57,
+      0.43,
+      0.4,
+      0.14
+     ],
+     "face": "script",
+     "size": 0.07,
+     "align": "left",
+     "colour": "ink",
+     "over": true,
+     "alt": [
+      0.79
+     ]
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-inset": {
+   "slots": [
+    {
+     "box": [
+      0.2,
+      0.14,
+      0.6,
+      0.52
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.08,
+      0.715,
+      0.84,
+      0.11
+     ],
+     "face": "display",
+     "size": 0.095,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{range}",
+     "box": [
+      0.1,
+      0.85,
+      0.8,
+      0.034
+     ],
+     "face": "text",
+     "size": 0.021,
+     "align": "center",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-bracket": {
+   "slots": [
+    {
+     "box": [
+      0.09,
+      0.6,
+      0.26,
+      0.2
+     ]
+    },
+    {
+     "box": [
+      0.37,
+      0.6,
+      0.26,
+      0.2
+     ]
+    },
+    {
+     "box": [
+      0.65,
+      0.6,
+      0.26,
+      0.2
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{range}",
+     "box": [
+      0.1,
+      0.1,
+      0.8,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.019,
+     "align": "center",
+     "colour": "muted"
+    },
+    {
+     "say": "[{title}]",
+     "box": [
+      0.06,
+      0.29,
+      0.88,
+      0.16
+     ],
+     "face": "display",
+     "size": 0.13,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{days}",
+     "box": [
+      0.09,
+      0.9,
+      0.4,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.019,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{used} of {count}",
+     "box": [
+      0.51,
+      0.9,
+      0.4,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.019,
+     "align": "right",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-oval": {
+   "slots": [
+    {
+     "box": [
+      0.24,
+      0.25,
+      0.52,
+      0.47
+     ],
+     "mask": "circle"
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.06,
+      0.075,
+      0.88,
+      0.15
+     ],
+     "face": "script",
+     "size": 0.115,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{range}",
+     "box": [
+      0.1,
+      0.79,
+      0.8,
+      0.035
+     ],
+     "face": "mono",
+     "size": 0.022,
+     "align": "center",
+     "colour": "accent"
+    },
+    {
+     "say": "{days}",
+     "box": [
+      0.1,
+      0.835,
+      0.8,
+      0.035
+     ],
+     "face": "mono",
+     "size": 0.022,
+     "align": "center",
+     "colour": "accent"
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-poster": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.29,
+      0.88,
+      0.65
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.05,
+      0.045,
+      0.9,
+      0.19
+     ],
+     "face": "display",
+     "size": 0.19,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{range}",
+     "box": [
+      0.06,
+      0.247,
+      0.44,
+      0.034
+     ],
+     "face": "text",
+     "size": 0.02,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{days}",
+     "box": [
+      0.5,
+      0.247,
+      0.44,
+      0.034
+     ],
+     "face": "text",
+     "size": 0.02,
+     "align": "right",
+     "colour": "accent"
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "cover-grid": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.5,
+      0.3333
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0,
+      0.5,
+      0.3333
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.3333,
+      0.5,
+      0.3334
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0.3333,
+      0.5,
+      0.3334
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.6667,
+      0.5,
+      0.3333
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0.6667,
+      0.5,
+      0.3333
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{title}",
+     "box": [
+      0.05,
+      0.27,
+      0.9,
+      0.13
+     ],
+     "face": "script",
+     "size": 0.12,
+     "align": "center",
+     "colour": "ink",
+     "over": true
+    },
+    {
+     "say": "{month}",
+     "box": [
+      0.1,
+      0.62,
+      0.8,
+      0.09
+     ],
+     "face": "text",
+     "size": 0.045,
+     "align": "center",
+     "colour": "ink",
+     "over": true
+    }
+   ],
+   "span": 1,
+   "cover": true,
+   "closer": false
+  },
+  "full": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{town}",
+     "box": [
+      0.06,
+      0.92,
+      0.6,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "ink",
+     "over": true,
+     "alt": [
+      0.045
+     ]
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": true
+  },
+  "full-word": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.05,
+      0.42,
+      0.9,
+      0.13
+     ],
+     "face": "script",
+     "size": 0.12,
+     "align": "center",
+     "colour": "ink",
+     "over": true,
+     "alt": [
+      0.06,
+      0.8
+     ]
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "duo": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.5,
+      1,
+      0.5
+     ]
+    }
+   ],
+   "texts": [],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "quad": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.1,
+      0.44,
+      0.8,
+      0.12
+     ],
+     "face": "script",
+     "size": 0.1,
+     "align": "center",
+     "colour": "ink",
+     "over": true
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "split": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.5,
+      1
+     ]
+    },
+    {
+     "box": [
+      0.5,
+      0,
+      0.5,
+      1
+     ]
+    }
+   ],
+   "texts": [],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "one-small": {
+   "slots": [
+    {
+     "box": [
+      0.27,
+      0.2,
+      0.46,
+      0.46
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{town}",
+     "box": [
+      0.27,
+      0.69,
+      0.46,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.026,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}, {clock}",
+     "box": [
+      0.27,
+      0.728,
+      0.46,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.017,
+     "align": "left",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": true
+  },
+  "one-low": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.34,
+      0.88,
+      0.6
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.06,
+      0.06,
+      0.6,
+      0.09
+     ],
+     "face": "display",
+     "size": 0.085,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.06,
+      0.16,
+      0.6,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "tall-pair": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.07,
+      0.42,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0.52,
+      0.36,
+      0.42,
+      0.5
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.06,
+      0.6,
+      0.42,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.018,
+     "align": "left",
+     "colour": "muted"
+    },
+    {
+     "say": "{clock}",
+     "box": [
+      0.52,
+      0.89,
+      0.42,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.018,
+     "align": "right",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "column": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.62,
+      1
+     ]
+    },
+    {
+     "box": [
+      0.68,
+      0.64,
+      0.26,
+      0.24
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.67,
+      0.06,
+      0.29,
+      0.055
+     ],
+     "face": "display",
+     "size": 0.048,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}",
+     "box": [
+      0.67,
+      0.125,
+      0.29,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.017,
+     "align": "left",
+     "colour": "muted"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.68,
+      0.905,
+      0.26,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.017,
+     "align": "left",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "bridge": {
+   "slots": [
+    {
+     "box": [
+      0.22,
+      0.2,
+      1.56,
+      0.5
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.22,
+      0.73,
+      0.6,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.026,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.22,
+      0.768,
+      0.6,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.017,
+     "align": "left",
+     "colour": "muted"
+    },
+    {
+     "say": "{clock}",
+     "box": [
+      1.18,
+      0.73,
+      0.6,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.026,
+     "align": "right",
+     "colour": "ink"
+    }
+   ],
+   "span": 2,
+   "cover": false,
+   "closer": false
+  },
+  "bridge-stack": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.07,
+      0.5,
+      0.36
+     ]
+    },
+    {
+     "box": [
+      0.62,
+      0.24,
+      0.76,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      1.44,
+      0.57,
+      0.5,
+      0.36
+     ]
+    },
+    {
+     "box": [
+      0.06,
+      0.62,
+      0.36,
+      0.26
+     ]
+    },
+    {
+     "box": [
+      1.5,
+      0.12,
+      0.38,
+      0.28
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.06,
+      0.455,
+      0.5,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.018,
+     "align": "left",
+     "colour": "muted"
+    },
+    {
+     "say": "{weekday}",
+     "box": [
+      0.62,
+      0.77,
+      0.7,
+      0.08
+     ],
+     "face": "display",
+     "size": 0.07,
+     "align": "left",
+     "colour": "ink"
+    }
+   ],
+   "span": 2,
+   "cover": false,
+   "closer": false
+  },
+  "index": {
+   "slots": [
+    {
+     "box": [
+      0.08,
+      0.13,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.37,
+      0.13,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.6599999999999999,
+      0.13,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.08,
+      0.405,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.37,
+      0.405,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.6599999999999999,
+      0.405,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.08,
+      0.68,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.37,
+      0.68,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.6599999999999999,
+      0.68,
+      0.26,
+      0.2
+     ],
+     "cap": true
+    }
+   ],
+   "texts": [
+    {
+     "say": "{month}",
+     "box": [
+      0.08,
+      0.055,
+      0.5,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.018,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{no}",
+     "box": [
+      0.6,
+      0.055,
+      0.32,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.018,
+     "align": "right",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "index-six": {
+   "slots": [
+    {
+     "box": [
+      0.08,
+      0.21,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.37,
+      0.21,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.6599999999999999,
+      0.21,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.08,
+      0.57,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.37,
+      0.57,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    },
+    {
+     "box": [
+      0.6599999999999999,
+      0.57,
+      0.26,
+      0.27
+     ],
+     "cap": true
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.08,
+      0.07,
+      0.8,
+      0.08
+     ],
+     "face": "display",
+     "size": 0.07,
+     "align": "left",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "scatter": {
+   "slots": [
+    {
+     "box": [
+      0.07,
+      0.06,
+      0.3,
+      0.23
+     ]
+    },
+    {
+     "box": [
+      0.6,
+      0.1,
+      0.33,
+      0.19
+     ]
+    },
+    {
+     "box": [
+      0.36,
+      0.36,
+      0.36,
+      0.34
+     ]
+    },
+    {
+     "box": [
+      0.05,
+      0.62,
+      0.24,
+      0.2
+     ]
+    },
+    {
+     "box": [
+      0.7,
+      0.74,
+      0.24,
+      0.2
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.07,
+      0.3,
+      0.3,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.016,
+     "align": "left",
+     "colour": "muted"
+    },
+    {
+     "say": "{weekday}",
+     "box": [
+      0.05,
+      0.385,
+      0.3,
+      0.06
+     ],
+     "face": "display",
+     "size": 0.042,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.34,
+      0.86,
+      0.32,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.026,
+     "align": "center",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "oval-one": {
+   "slots": [
+    {
+     "box": [
+      0.21,
+      0.2,
+      0.58,
+      0.52
+     ],
+     "mask": "circle"
+    }
+   ],
+   "texts": [
+    {
+     "say": "{town}",
+     "box": [
+      0.1,
+      0.77,
+      0.8,
+      0.1
+     ],
+     "face": "script",
+     "size": 0.078,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}",
+     "box": [
+      0.1,
+      0.885,
+      0.8,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.02,
+     "align": "center",
+     "colour": "accent"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "arch-pair": {
+   "slots": [
+    {
+     "box": [
+      0.08,
+      0.12,
+      0.4,
+      0.56
+     ],
+     "mask": "arch"
+    },
+    {
+     "box": [
+      0.52,
+      0.26,
+      0.4,
+      0.56
+     ],
+     "mask": "arch"
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.08,
+      0.72,
+      0.4,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.019,
+     "align": "left",
+     "colour": "accent"
+    },
+    {
+     "say": "{weekday}",
+     "box": [
+      0.08,
+      0.86,
+      0.84,
+      0.09
+     ],
+     "face": "script",
+     "size": 0.07,
+     "align": "center",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "framed": {
+   "slots": [
+    {
+     "box": [
+      0.12,
+      0.1,
+      0.76,
+      0.62
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.1,
+      0.765,
+      0.8,
+      0.09
+     ],
+     "face": "script",
+     "size": 0.075,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}",
+     "box": [
+      0.1,
+      0.875,
+      0.8,
+      0.034
+     ],
+     "face": "mono",
+     "size": 0.02,
+     "align": "center",
+     "colour": "accent"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": true
+  },
+  "checker": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.3333333333333333,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0.6666666666666666,
+      0,
+      0.3333333333333333,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0.3333333333333333,
+      0.25,
+      0.3333333333333333,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.5,
+      0.3333333333333333,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0.6666666666666666,
+      0.5,
+      0.3333333333333333,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0.3333333333333333,
+      0.75,
+      0.3333333333333333,
+      0.25
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.35333333333333333,
+      0.095,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}",
+     "box": [
+      0.02,
+      0.345,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.6866666666666666,
+      0.345,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{clock}",
+     "box": [
+      0.35333333333333333,
+      0.595,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{no}",
+     "box": [
+      0.02,
+      0.845,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    },
+    {
+     "say": "{month}",
+     "box": [
+      0.6866666666666666,
+      0.845,
+      0.29333333333333333,
+      0.06
+     ],
+     "face": "text",
+     "size": 0.03,
+     "align": "center",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "blocks": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      0.62,
+      0.5
+     ]
+    },
+    {
+     "box": [
+      0.62,
+      0.25,
+      0.38,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0,
+      0.5,
+      0.38,
+      0.25
+     ]
+    },
+    {
+     "box": [
+      0.38,
+      0.5,
+      0.62,
+      0.5
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.645,
+      0.08,
+      0.33,
+      0.09
+     ],
+     "face": "display",
+     "size": 0.055,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}",
+     "box": [
+      0.02,
+      0.84,
+      0.34,
+      0.05
+     ],
+     "face": "display",
+     "size": 0.036,
+     "align": "left",
+     "colour": "ink"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "feed": {
+   "slots": [
+    {
+     "box": [
+      0.035,
+      0.03,
+      0.3,
+      0.24
+     ]
+    },
+    {
+     "box": [
+      0.35,
+      0.03,
+      0.3,
+      0.33
+     ]
+    },
+    {
+     "box": [
+      0.665,
+      0.03,
+      0.3,
+      0.2
+     ]
+    },
+    {
+     "box": [
+      0.035,
+      0.285,
+      0.3,
+      0.36
+     ]
+    },
+    {
+     "box": [
+      0.35,
+      0.375,
+      0.3,
+      0.26
+     ]
+    },
+    {
+     "box": [
+      0.665,
+      0.245,
+      0.3,
+      0.34
+     ]
+    },
+    {
+     "box": [
+      0.035,
+      0.66,
+      0.3,
+      0.31
+     ]
+    },
+    {
+     "box": [
+      0.35,
+      0.65,
+      0.3,
+      0.32
+     ]
+    },
+    {
+     "box": [
+      0.665,
+      0.6,
+      0.3,
+      0.37
+     ]
+    }
+   ],
+   "texts": [],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "feed-four": {
+   "slots": [
+    {
+     "box": [
+      0.04,
+      0.035,
+      0.45,
+      0.42
+     ]
+    },
+    {
+     "box": [
+      0.51,
+      0.035,
+      0.45,
+      0.3
+     ]
+    },
+    {
+     "box": [
+      0.04,
+      0.475,
+      0.45,
+      0.3
+     ]
+    },
+    {
+     "box": [
+      0.51,
+      0.355,
+      0.45,
+      0.42
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.05,
+      0.82,
+      0.6,
+      0.07
+     ],
+     "face": "display",
+     "size": 0.055,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}, {town}",
+     "box": [
+      0.05,
+      0.9,
+      0.8,
+      0.035
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "one-high": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.06,
+      0.88,
+      0.6
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{weekday}",
+     "box": [
+      0.06,
+      0.7,
+      0.7,
+      0.09
+     ],
+     "face": "display",
+     "size": 0.075,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{date}, {clock}",
+     "box": [
+      0.06,
+      0.795,
+      0.7,
+      0.036
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "one-over-two": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.05,
+      0.88,
+      0.48
+     ]
+    },
+    {
+     "box": [
+      0.06,
+      0.56,
+      0.425,
+      0.32
+     ]
+    },
+    {
+     "box": [
+      0.515,
+      0.56,
+      0.425,
+      0.32
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.06,
+      0.905,
+      0.45,
+      0.036
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{town}",
+     "box": [
+      0.5,
+      0.905,
+      0.44,
+      0.036
+     ],
+     "face": "mono",
+     "size": 0.02,
+     "align": "right",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  },
+  "landscape-pair": {
+   "slots": [
+    {
+     "box": [
+      0.06,
+      0.08,
+      0.88,
+      0.36
+     ]
+    },
+    {
+     "box": [
+      0.06,
+      0.5,
+      0.88,
+      0.36
+     ]
+    }
+   ],
+   "texts": [
+    {
+     "say": "{date}",
+     "box": [
+      0.06,
+      0.885,
+      0.5,
+      0.036
+     ],
+     "face": "text",
+     "size": 0.024,
+     "align": "left",
+     "colour": "ink"
+    },
+    {
+     "say": "{clock}",
+     "box": [
+      0.6,
+      0.885,
+      0.34,
+      0.036
+     ],
+     "face": "mono",
+     "size": 0.02,
+     "align": "right",
+     "colour": "muted"
+    }
+   ],
+   "span": 1,
+   "cover": false,
+   "closer": false
+  }
+ },
+ "themes": [
+  {
+   "id": "monograph",
+   "name": "Monograph",
+   "blurb": "One photograph at a time, with room to breathe and a line of small type.",
+   "tone": "quiet",
+   "ground": "flat:FFFFFF",
+   "ink": "#141414",
+   "accent": "#141414",
+   "muted": "#8B8B86",
+   "fonts": {
+    "display": "font-instrumentserif",
+    "script": "font-instrumentserif-italic",
+    "text": "font-instrumentserif",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-inset",
+   "pages": [
+    "tall-pair",
+    "landscape-pair",
+    "one-low",
+    "bridge",
+    "column",
+    "one-small"
+   ],
+   "closer": "one-small",
+   "overlay": "#FFFFFF",
+   "most": 13,
+   "suits": 0.76
+  },
+  {
+   "id": "index",
+   "name": "Index",
+   "blurb": "Small prints in rows, each with its time, like a photographer’s contact book.",
+   "tone": "quiet",
+   "ground": "flat:FAFAF7",
+   "ink": "#1A1A1A",
+   "accent": "#C23B22",
+   "muted": "#8A8A84",
+   "fonts": {
+    "display": "font-instrumentserif",
+    "script": "font-instrumentserif-italic",
+    "text": "font-instrumentserif",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-bracket",
+   "pages": [
+    "index",
+    "one-over-two",
+    "scatter",
+    "one-low",
+    "index-six"
+   ],
+   "closer": "one-small",
+   "overlay": "#FFFFFF",
+   "most": 26,
+   "suits": 0.78
+  },
+  {
+   "id": "linen",
+   "name": "Linen",
+   "blurb": "Warm stone, soft arches and an italic hand. Calm enough for a wedding.",
+   "tone": "quiet",
+   "ground": "paper:E9E0D2",
+   "ink": "#3E342A",
+   "accent": "#9A6B4B",
+   "muted": "#8C7E6E",
+   "fonts": {
+    "display": "font-instrumentserif-italic",
+    "script": "font-pinyonscript",
+    "text": "font-instrumentserif",
+    "mono": "font-inter@400"
+   },
+   "cover": "cover-inset",
+   "pages": [
+    "arch-pair",
+    "landscape-pair",
+    "one-low",
+    "one-high",
+    "framed",
+    "tall-pair",
+    "bridge"
+   ],
+   "closer": "framed",
+   "photo": {
+    "warmth": 0.15,
+    "filmLook": 0.4
+   },
+   "overlay": "#FFFFFF",
+   "most": 15,
+   "suits": 0.72
+  },
+  {
+   "id": "city-guide",
+   "name": "City Guide",
+   "blurb": "Tight full-bleed pages with one quiet word in script across the middle.",
+   "tone": "editorial",
+   "ground": "flat:111111",
+   "ink": "#FFFFFF",
+   "accent": "#FFFFFF",
+   "muted": "#DDDDDD",
+   "fonts": {
+    "display": "font-inter@500",
+    "script": "font-pinyonscript",
+    "text": "font-inter@500",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-duo",
+   "pages": [
+    "quad",
+    "full",
+    "duo",
+    "full-word",
+    "split"
+   ],
+   "closer": "full",
+   "case": "lower",
+   "overlay": "#FFFFFF",
+   "most": 20,
+   "suits": 0.82
+  },
+  {
+   "id": "silver",
+   "name": "Silver",
+   "blurb": "Black and white throughout, printed with a white border.",
+   "tone": "editorial",
+   "ground": "flat:FFFFFF",
+   "ink": "#111111",
+   "accent": "#111111",
+   "muted": "#77776F",
+   "fonts": {
+    "display": "font-playfairdisplay@700",
+    "script": "font-instrumentserif-italic",
+    "text": "font-instrumentserif",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-poster",
+   "pages": [
+    "column",
+    "one-over-two",
+    "bridge-stack",
+    "one-high",
+    "one-low",
+    "tall-pair",
+    "scatter"
+   ],
+   "closer": "one-low",
+   "photo": {
+    "saturation": -1,
+    "filmLook": 0.35
+   },
+   "overlay": "#FFFFFF",
+   "most": 18,
+   "suits": 0.74,
+   "grain": 0.05
+  },
+  {
+   "id": "concrete",
+   "name": "Concrete",
+   "blurb": "Grey ground, hard grid, heavy grotesque and one red.",
+   "tone": "editorial",
+   "ground": "flat:D6D5D1",
+   "ink": "#121212",
+   "accent": "#D92B1C",
+   "muted": "#5F5E5A",
+   "fonts": {
+    "display": "font-inter@800",
+    "script": "font-inter@800",
+    "text": "font-inter@600",
+    "mono": "font-inter@600"
+   },
+   "cover": "cover-poster",
+   "pages": [
+    "blocks",
+    "one-over-two",
+    "one-low",
+    "one-high",
+    "bridge-stack",
+    "column",
+    "index-six"
+   ],
+   "closer": "one-low",
+   "overlay": "#FFFFFF",
+   "most": 22,
+   "suits": 0.72
+  },
+  {
+   "id": "noir",
+   "name": "Noir",
+   "blurb": "Black pages, silver photographs, one line of red.",
+   "tone": "after dark",
+   "ground": "flat:0C0C0D",
+   "ink": "#EDEBE6",
+   "accent": "#E2382B",
+   "muted": "#8B8983",
+   "fonts": {
+    "display": "font-playfairdisplay@800",
+    "script": "font-instrumentserif-italic",
+    "text": "font-inter@500",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-full",
+   "pages": [
+    "tall-pair",
+    "landscape-pair",
+    "full",
+    "bridge",
+    "column",
+    "one-low"
+   ],
+   "closer": "one-small",
+   "photo": {
+    "saturation": -1,
+    "contrast": 0.03,
+    "filmLook": 0.15
+   },
+   "overlay": "#E2382B",
+   "most": 16,
+   "suits": 0.6,
+   "dark": 0.3,
+   "grain": 0.07
+  },
+  {
+   "id": "oxblood",
+   "name": "Oxblood",
+   "blurb": "Deep red, cream script and oval portraits.",
+   "tone": "after dark",
+   "ground": "paper:551A1B",
+   "ink": "#F3E6D0",
+   "accent": "#D9B98F",
+   "muted": "#C9A98C",
+   "fonts": {
+    "display": "font-pinyonscript",
+    "script": "font-pinyonscript",
+    "text": "font-instrumentserif",
+    "mono": "font-specialelite"
+   },
+   "cover": "cover-oval",
+   "pages": [
+    "framed",
+    "landscape-pair",
+    "arch-pair",
+    "oval-one",
+    "tall-pair"
+   ],
+   "closer": "framed",
+   "photo": {
+    "warmth": 0.1,
+    "filmLook": 0.35
+   },
+   "overlay": "#FFFFFF",
+   "most": 13,
+   "suits": 0.7
+  },
+  {
+   "id": "forest",
+   "name": "Forest",
+   "blurb": "Bottle green and typewriter cream, for hills, cabins and long dinners.",
+   "tone": "after dark",
+   "ground": "paper:1C2B22",
+   "ink": "#EFE7D2",
+   "accent": "#C8B27A",
+   "muted": "#A9B09A",
+   "fonts": {
+    "display": "font-dmserifdisplay",
+    "script": "font-greatvibes",
+    "text": "font-instrumentserif",
+    "mono": "font-specialelite"
+   },
+   "cover": "cover-inset",
+   "pages": [
+    "tall-pair",
+    "one-high",
+    "framed",
+    "landscape-pair",
+    "bridge",
+    "one-low",
+    "arch-pair"
+   ],
+   "closer": "framed",
+   "photo": {
+    "filmLook": 0.35
+   },
+   "overlay": "#FFFFFF",
+   "most": 15,
+   "suits": 0.72
+  },
+  {
+   "id": "nocturne",
+   "name": "Nocturne",
+   "blurb": "Midnight blue and thin gold for evenings out.",
+   "tone": "after dark",
+   "ground": "flat:141A2B",
+   "ink": "#EFE6CF",
+   "accent": "#CDAA62",
+   "muted": "#9AA0B2",
+   "fonts": {
+    "display": "font-instrumentserif-italic",
+    "script": "font-pinyonscript",
+    "text": "font-instrumentserif",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-poster",
+   "pages": [
+    "one-low",
+    "one-over-two",
+    "split",
+    "one-high",
+    "framed",
+    "bridge-stack",
+    "full"
+   ],
+   "closer": "framed",
+   "photo": {
+    "filmLook": 0.3
+   },
+   "overlay": "#FFFFFF",
+   "most": 17,
+   "suits": 0.55,
+   "dark": 0.45,
+   "grain": 0.05
+  },
+  {
+   "id": "checker",
+   "name": "Checker",
+   "blurb": "Photos and words take turns across a hard grid.",
+   "tone": "bold",
+   "ground": "flat:F4F1EA",
+   "ink": "#141414",
+   "accent": "#2B49D8",
+   "muted": "#141414",
+   "fonts": {
+    "display": "font-inter@800",
+    "script": "font-inter@800",
+    "text": "font-inter@600",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-poster",
+   "pages": [
+    "checker",
+    "blocks",
+    "duo",
+    "quad"
+   ],
+   "closer": "full",
+   "case": "lower",
+   "overlay": "#FFFFFF",
+   "most": 26,
+   "suits": 0.72
+  },
+  {
+   "id": "feed",
+   "name": "Feed",
+   "blurb": "Rounded tiles packed like a saved board, in soft greige.",
+   "tone": "bold",
+   "ground": "flat:EDEAE4",
+   "ink": "#1C1B19",
+   "accent": "#1C1B19",
+   "muted": "#807C74",
+   "fonts": {
+    "display": "font-inter@700",
+    "script": "font-inter@700",
+    "text": "font-inter@500",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "cover-poster",
+   "pages": [
+    "feed",
+    "one-high",
+    "feed-four",
+    "one-low"
+   ],
+   "closer": "one-low",
+   "corner": 0.09,
+   "case": "lower",
+   "overlay": "#FFFFFF",
+   "most": 30,
+   "suits": 0.74
+  }
+ ]
+}

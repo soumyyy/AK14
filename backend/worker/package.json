@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "check": "node --test test/*.test.js",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "sync-themes": "cp ../../Sources/Core/Resources/themes.json src/themes.json",
+    "publish-themes": "node scripts/publish-themes.js"
   },
   "devDependencies": {
     "wrangler": "^4.36.0"

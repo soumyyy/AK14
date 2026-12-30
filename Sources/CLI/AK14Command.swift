@@ -40,6 +40,13 @@ struct AK14Command {
                 print("Also delete: the participant's intake photo folder, any folders you exported slides to, and Studio's remembered source folder (Runs > Source folder… is per run).")
             case .versions:
                 for (k, v) in Versions.all.sorted(by: { $0.key < $1.key }) { print("\(k)\t\(v)") }
+            case .themesCheck(let file):
+                let library = try ThemeLibrary(data: Data(contentsOf: file))
+                let problems = library.skipped.map { "\($0): cannot be read" } + library.problems(fontIDs: Set(BundledFonts.registeredIDs))
+                guard ThemeLibrary.supportedVersions.contains(library.version), problems.isEmpty else {
+                    fail((["\(file.lastPathComponent) is not fit to publish (format \(library.version))"] + problems).joined(separator: "\n  "))
+                }
+                print("\(library.themes.count) themes, \(library.retired.count) retired: ready to publish")
             case .styles(let options):
                 print(try await StylesCommand.run(options).path)
             case .tasteReview(let dirs, let source, let out, let cache):

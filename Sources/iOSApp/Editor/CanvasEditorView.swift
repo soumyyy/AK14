@@ -1090,6 +1090,8 @@ private final class PagerStrip: UIScrollView, UIScrollViewDelegate {
         for (index, tile) in tiles.enumerated() {
             tile.frame = CGRect(x: CGFloat(index) * width, y: 0, width: width, height: height)
             tile.accessibilityLabel = "Slide \(index + 1) of \(tiles.count)"
+            // An image loaded from disk names itself after its file, which changes with every redraw.
+            tile.accessibilityIdentifier = "slide-\(index + 1)"
         }
         contentSize = CGSize(width: width * CGFloat(tiles.count), height: height)
         if widthChanged { laidOutWidth = width; if !isDragging && !isDecelerating { contentOffset = CGPoint(x: CGFloat(currentPage) * width, y: 0) } }

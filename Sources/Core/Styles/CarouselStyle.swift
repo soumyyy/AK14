@@ -27,10 +27,15 @@ public struct CarouselStyle: Sendable, Identifiable {
 
 public enum StyleLibrary {
     public static let version = "styles-3"
-    public static let all: [CarouselStyle] = [
+    private static let coded: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
         cameraRoll, ticketStub, sundayPaper, riso,
-    ] + ThemeLibrary.shared.styles
+    ]
+    /// Coded looks and the current themes, without the ones that have been retired. A coded look keeps its id.
+    public static var all: [CarouselStyle] {
+        let library = ThemeLibrary.current, taken = Set(coded.map(\.id))
+        return (coded + library.styles.filter { !taken.contains($0.id) }).filter { !library.retired.contains($0.id) }
+    }
     public static func style(_ id: String) -> CarouselStyle? { all.first { $0.id == id } }
 
     /// Every look this story can carry, laid out and ready to render, best first. With an exact set, only looks

@@ -1,8 +1,9 @@
 import Foundation
+import Synchronization
 
 /// Looks made of data. `themes.json` holds pages (where photos and words go) and themes (colour, type, photo
 /// treatment, mood). Any theme can use any page, so a new look is a few lines of JSON and no code.
-public struct ThemeLibrary: Decodable, Sendable {
+public struct ThemeLibrary: Sendable {
     public struct Page: Decodable, Sendable {
         public struct Slot: Decodable, Sendable { let box: [Double]; var mask: Mask?; var cap: Bool? }
         public struct Words: Decodable, Sendable {
@@ -12,6 +13,15 @@ public struct ThemeLibrary: Decodable, Sendable {
             var over: Bool?, alt: [Double]?, upper: Bool?, track: Double?
         }
         let slots: [Slot], texts: [Words], span: Int, cover: Bool, closer: Bool
+
+        /// Everything on the page, at a size and place that can be drawn.
+        var isSound: Bool {
+            func inside(_ b: [Double]) -> Bool {
+                b.count == 4 && b.allSatisfy(\.isFinite) && b[2] > 0.01 && b[3] > 0.01 && b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= Double(span) + 0.001 && b[1] + b[3] <= 1.001
+            }
+            return (1...2).contains(span) && (1...12).contains(slots.count) && texts.count <= 12
+                && slots.allSatisfy { inside($0.box) } && texts.allSatisfy { inside($0.box) && $0.size.isFinite && (0...0.4).contains($0.size) && ($0.alt ?? []).allSatisfy { (0...1).contains($0) } }
+        }
     }
     public struct Theme: Decodable, Sendable {
         struct Photo: Decodable, Sendable { var saturation: Double?, contrast: Double?, warmth: Double?, filmLook: Double? }
@@ -25,17 +35,58 @@ public struct ThemeLibrary: Decodable, Sendable {
         /// How much more it suits a dark set of photos.
         var dark: Double?, grain: Double?
     }
+    /// The file format, not the edition. An app ignores formats it does not know.
+    public static let supportedVersions: ClosedRange<Int> = 1...1
     public let version: Int
     let pages: [String: Page]
     public let themes: [Theme]
+    /// Looks to stop offering, coded ones included.
+    public let retired: Set<String>
+    /// Entries that could not be read, by name.
+    public let skipped: [String]
 
-    public static let shared: ThemeLibrary = {
-        // A broken file costs the themes, not the app; `load` says why, and the tests call it.
-        (try? load()) ?? ThemeLibrary(version: 0, pages: [:], themes: [])
-    }()
+    /// Reads a file one entry at a time: an entry this build cannot read is skipped, and the rest still work.
+    public init(data: Data) throws {
+        struct Lenient<T: Decodable>: Decodable { let value: T?; init(from d: Decoder) { value = try? T(from: d) } }
+        struct Named: Decodable { let id: String? }
+        struct File: Decodable { let version: Int; let pages: [String: Lenient<Page>]; let themes: [Lenient<Theme>]; let retired: [String]? }
+        struct Names: Decodable { let themes: [Lenient<Named>] }
+        let file = try JSONDecoder().decode(File.self, from: data), names = (try? JSONDecoder().decode(Names.self, from: data))?.themes.map { $0.value?.id } ?? []
+        version = file.version
+        pages = file.pages.compactMapValues(\.value)
+        themes = file.themes.compactMap(\.value)
+        retired = Set(file.retired ?? [])
+        skipped = file.pages.filter { $0.value.value == nil }.map(\.key).sorted()
+            + zip(file.themes, names).filter { $0.0.value == nil }.map { $0.1 ?? "unnamed theme" }
+    }
+    private init(version: Int, pages: [String: Page], themes: [Theme], retired: Set<String>) {
+        self.version = version; self.pages = pages; self.themes = themes; self.retired = retired; skipped = []
+    }
+
+    /// The themes shipped with the app.
+    public static let bundled: ThemeLibrary = (try? load()) ?? ThemeLibrary(version: 1, pages: [:], themes: [], retired: [])
     public static func load() throws -> ThemeLibrary {
         guard let url = Bundle.module.url(forResource: "themes", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
-        return try JSONDecoder().decode(ThemeLibrary.self, from: Data(contentsOf: url))
+        return try ThemeLibrary(data: Data(contentsOf: url))
+    }
+
+    private static let installed = Mutex<ThemeLibrary?>(nil)
+    /// The themes in use: a newer file when one has been installed, the bundled ones otherwise.
+    public static var current: ThemeLibrary { installed.withLock { $0 } ?? bundled }
+    /// Puts a checked library into use. Nil goes back to the bundled one.
+    public static func install(_ library: ThemeLibrary?) { installed.withLock { $0 = library } }
+
+    /// This library with every unsound theme and page removed. Nil when the format is unknown or nothing is left.
+    public func usable(fontIDs: Set<String>) -> ThemeLibrary? {
+        guard Self.supportedVersions.contains(version) else { return nil }
+        let sound = pages.filter { $0.value.isSound }
+        let trial = ThemeLibrary(version: version, pages: sound, themes: themes, retired: retired)
+        var seen: Set<String> = []
+        let kept = themes.filter { theme in
+            ThemeLibrary(version: version, pages: sound, themes: [theme], retired: []).problems(fontIDs: fontIDs).isEmpty && seen.insert(theme.id).inserted
+        }
+        guard !kept.isEmpty else { return nil }
+        return ThemeLibrary(version: trial.version, pages: sound, themes: kept, retired: retired)
     }
 
     /// What is wrong with the file, in words, or nothing.
@@ -50,9 +101,13 @@ public struct ThemeLibrary: Decodable, Sendable {
                 if !fontIDs.contains(font) { out.append("\(theme.id): no font \(font) for \(face)") }
             }
         }
-        for (id, page) in pages {
-            for slot in page.slots where slot.box.count != 4 || slot.box[0] < 0 || slot.box[0] + slot.box[2] > Double(page.span) + 0.001 || slot.box[1] + slot.box[3] > 1.001 { out.append("\(id): a photo leaves the page") }
+        for theme in themes {
+            if theme.pages.isEmpty || theme.pages.count > 24 { out.append("\(theme.id): needs between 1 and 24 pages") }
+            if !(1...40).contains(theme.most) || !theme.suits.isFinite { out.append("\(theme.id): most or suits is out of range") }
+            if theme.id.range(of: "^[a-z0-9][a-z0-9-]{0,39}$", options: .regularExpression) == nil { out.append("\(theme.id): bad id") }
+            for hex in [theme.ink, theme.accent, theme.muted, theme.overlay ?? "#FFFFFF"] where hex.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil { out.append("\(theme.id): bad colour \(hex)") }
         }
+        for (id, page) in pages where !page.isSound { out.append("\(id): something leaves the page or cannot be drawn") }
         return out
     }
 

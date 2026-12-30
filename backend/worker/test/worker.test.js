@@ -163,3 +163,20 @@ test("serves hash-addressed reference assets and rejects missing or corrupt byte
   await corrupt.put(hash, new TextEncoder().encode("other bytes"));
   assert.equal((await handler(new Request(`https://ak14.example/v1/assets/${hash}`), { AK14_ASSETS: corrupt })).status, 500);
 });
+
+test("serves bundled themes, prefers a sound published copy and ignores a broken one", async () => {
+  const handler = createHandler();
+  const request = headers => new Request("https://ak14.example/v1/themes", { headers });
+  const withKV = value => ({ AK14_ASSETS: { get: async key => key === "themes:v1" ? value : null } });
+  const bundled = JSON.parse(await readFile(new URL("../src/themes.json", import.meta.url), "utf8"));
+  const first = await handler(request(), {});
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), bundled);
+  const again = await handler(request({ "if-none-match": first.headers.get("etag") }), {});
+  assert.equal(again.status, 304);
+  const published = JSON.stringify({ version: 1, pages: {}, themes: [{ id: "new" }] });
+  const live = await handler(request(), withKV(published));
+  assert.equal(await live.text(), published);
+  assert.notEqual(live.headers.get("etag"), first.headers.get("etag"));
+  for (const broken of ["<html>", "{}", JSON.stringify({ version: 1, themes: [] })]) assert.deepEqual(await (await handler(request(), withKV(broken))).json(), bundled);
+});

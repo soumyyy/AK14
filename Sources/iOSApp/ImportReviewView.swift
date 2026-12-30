@@ -67,7 +67,11 @@ final class ImportReviewModel {
     var showWorkerSettings = false
     var showLimitedLibraryPicker = false
     var showSystemPicker = false
-    var workerBaseURL = UserDefaults.standard.string(forKey: "ak14.workerBaseURL") ?? "https://ak14-api.soumyamaheshwari1234.workers.dev"
+    nonisolated static let defaultWorkerURL = "https://ak14-api.soumyamaheshwari1234.workers.dev"
+    nonisolated static var themesURL: URL? {
+        URL(string: UserDefaults.standard.string(forKey: "ak14.workerBaseURL") ?? defaultWorkerURL)?.appending(path: "v1/themes")
+    }
+    var workerBaseURL = UserDefaults.standard.string(forKey: "ak14.workerBaseURL") ?? defaultWorkerURL
     var workerInviteToken = WorkerInviteToken.load() ?? ""
     let injectedClient: ResponsesClient?
     let injectedStylePackProvider: (@Sendable () async throws -> LoadedStylePack)?

@@ -118,8 +118,42 @@ import Testing
     @Test func theThemeFileIsSound() throws {
         let library = try ThemeLibrary.load()
         #expect(library.themes.count >= 12)
+        #expect(library.skipped == [])
         #expect(library.problems(fontIDs: Set(BundledFonts.registeredIDs)) == [])
         #expect(Set(StyleLibrary.all.map(\.id)).count == StyleLibrary.all.count, "two looks share an id")
+    }
+
+    @Test func aBadThemeFileCostsOnlyItsBadThemes() throws {
+        let url = try #require(Bundle.allBundles.lazy.compactMap { $0.url(forResource: "themes", withExtension: "json") }.first ?? Self.source("Sources/Core/Resources/themes.json"))
+        let good = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]), fonts = Set(BundledFonts.registeredIDs)
+        func library(_ change: (inout [String: Any]) -> Void) throws -> ThemeLibrary? {
+            var file = good; change(&file)
+            return try ThemeLibrary(data: JSONSerialization.data(withJSONObject: file)).usable(fontIDs: fonts)
+        }
+        let count = try #require(good["themes"] as? [[String: Any]]).count
+        func editFirst(_ key: String, _ value: Any?) -> (inout [String: Any]) -> Void {
+            { file in var themes = file["themes"] as! [[String: Any]]; themes[0][key] = value; file["themes"] = themes }
+        }
+        #expect(try library { _ in }?.themes.count == count)
+        // A font this build does not carry, a mood it has not heard of, a missing field, an unknown page, a bad colour.
+        #expect(try library(editFirst("fonts", ["display": "font-from-the-future", "script": "font-inter", "text": "font-inter", "mono": "font-inter"]))?.themes.count == count - 1)
+        #expect(try library(editFirst("tone", "vaporwave"))?.themes.count == count - 1)
+        #expect(try library(editFirst("ink", nil))?.themes.count == count - 1)
+        #expect(try library(editFirst("pages", ["no-such-page"]))?.themes.count == count - 1)
+        #expect(try library(editFirst("ink", "red"))?.themes.count == count - 1)
+        // A format from a later release is left alone, and so is something that is not a theme file.
+        #expect(try library { $0["version"] = 2 } == nil)
+        #expect(throws: (any Error).self) { try ThemeLibrary(data: Data("<html>".utf8)) }
+        let retired = try #require(try library { $0["retired"] = ["kraft", "noir"] })
+        #expect(retired.retired == ["kraft", "noir"])
+    }
+    private static func source(_ path: String) -> URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: path)
+    }
+
+    @Test func theWorkerServesTheThemesTheAppShips() throws {
+        #expect(try Data(contentsOf: Self.source("backend/worker/src/themes.json")) == Data(contentsOf: Self.source("Sources/Core/Resources/themes.json")),
+                "run: npm --prefix backend/worker run sync-themes")
     }
 
     @Test func aTiltedPrintIsDrawnOnBothSidesOfACut() {

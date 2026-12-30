@@ -90,7 +90,7 @@ final class EditorUITests: XCTestCase {
         attachScreenshot(of: app, named: "editor-options-adjustment")
 
         // Select the photo on the visible canvas, then adjust it in the compact bottom sheet.
-        let slide = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Slide '")).firstMatch
+        let slide = app.images["slide-1"]
         XCTAssertTrue(slide.waitForExistence(timeout: 30))
         slide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let adjust = app.buttons["adjustPhotoButton"]
@@ -114,12 +114,36 @@ final class EditorUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: disabled, object: undo)], timeout: 5), .completed)
     }
 
+    /// Every mood opens a look, the look sharpens, and a sticker lands on it. Nothing is saved to Photos.
+    @MainActor
+    func testBrowseLooksByMoodAndAddASticker() throws {
+        let app = openOptionsEditor()
+        attachScreenshot(of: app, named: "looks-for-you")
+        let title = app.descendants(matching: .any)["selectedStyle"]
+        for mood in ["Quiet", "Editorial", "After dark", "Bold", "Playful", "Retro"] {
+            let chip = app.buttons[mood]
+            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(mood) is offered")
+            chip.tap()
+            XCTAssertTrue(app.images["slide-1"].waitForExistence(timeout: 20), "\(mood) opens a look")
+            let drawing = app.descendants(matching: .any)["Updating preview"]
+            XCTAssertTrue(drawing.waitForNonExistence(timeout: 60), "\(mood) finishes drawing")
+            attachScreenshot(of: app, named: "looks-\(mood)-\(title.label.prefix(24))")
+        }
+        app.buttons["Sticker"].tap()
+        let sticker = app.buttons["Add heart sticker"]
+        XCTAssertTrue(sticker.waitForExistence(timeout: 10))
+        attachScreenshot(of: app, named: "sticker-sheet")
+        sticker.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Selected sticker"].waitForExistence(timeout: 10))
+        attachScreenshot(of: app, named: "sticker-added")
+    }
+
     @MainActor
     private func openOptionsEditor() -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         // The importer seed creates a deterministic three-photo incoming batch and opens Review.
-        app.launchArguments = ["--seed-incoming-batch", "-ak14.modelAssist", "NO"]
+        app.launchArguments = ["--seed-incoming-batch", "--bundled-themes", "-ak14.modelAssist", "NO"]
         app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["Review your selection"].waitForExistence(timeout: 30))

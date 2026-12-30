@@ -1,4 +1,5 @@
 import styleConfig from "./style-config.json" with { type: "json" };
+import bundledThemes from "./themes.json" with { type: "json" };
 
 function fnv1a(text) {
   let h = 0x811c9dc5;
@@ -9,6 +10,17 @@ function fnv1a(text) {
   return h.toString(16).padStart(8, "0");
 }
 const CONFIG_REVISION = fnv1a(JSON.stringify(styleConfig));
+
+const THEMES_KEY = "themes:v1";
+const BUNDLED_THEMES = JSON.stringify(bundledThemes);
+// The published copy if there is a sound one, the deployed copy otherwise. A bad publish must not empty the app.
+async function themes(env) {
+  try {
+    const published = await env.AK14_ASSETS?.get(THEMES_KEY);
+    if (published) { const file = JSON.parse(published); if (file.version === 1 && Array.isArray(file.themes) && file.themes.length > 0) return published; }
+  } catch { /* fall through */ }
+  return BUNDLED_THEMES;
+}
 
 const encoder = new TextEncoder();
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -119,6 +131,12 @@ export function createHandler(fetchUpstream = fetch) {
   return async function handle(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return json({ ok: true });
+    if (request.method === "GET" && url.pathname === "/v1/themes") {
+      const body = await themes(env), etag = `"themes-${fnv1a(body)}"`;
+      const headers = { etag, "cache-control": "public, max-age=300" };
+      if (request.headers.get("if-none-match")?.replace(/^W\//, "") === etag) return new Response(null, { status: 304, headers });
+      return new Response(body, { headers: { ...headers, "content-type": "application/json; charset=utf-8" } });
+    }
     if (request.method === "GET" && url.pathname === "/v1/config") {
       const etag = `"starter-editorial-1.0.0-config-${styleConfig.configVersion}-${CONFIG_REVISION}"`;
       if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
