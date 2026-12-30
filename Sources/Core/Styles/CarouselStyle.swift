@@ -5,6 +5,9 @@ import Foundation
 public struct CarouselStyle: Sendable, Identifiable {
     public let id: String
     public let name: String
+    /// What mood the look is in, so a long list can be browsed by taste.
+    public enum Tone: String, Sendable, CaseIterable, Codable { case quiet, editorial, afterDark = "after dark", bold, playful, retro }
+    public let tone: Tone
     /// One line on what it looks like.
     public let blurb: String
     /// The fewest photos it can make a post from.
@@ -23,11 +26,11 @@ public struct CarouselStyle: Sendable, Identifiable {
 }
 
 public enum StyleLibrary {
-    public static let version = "styles-2"
+    public static let version = "styles-3"
     public static let all: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
         cameraRoll, ticketStub, sundayPaper, riso,
-    ]
+    ] + ThemeLibrary.shared.styles
     public static func style(_ id: String) -> CarouselStyle? { all.first { $0.id == id } }
 
     /// Every look this story can carry, laid out and ready to render, best first. With an exact set, only looks
@@ -48,8 +51,15 @@ public enum StyleLibrary {
             let score = style.suits(story)
             if score > 0 { scored.append((order, style, score)) }
         }
-        scored.sort { $0.score == $1.score ? $0.order < $1.order : $0.score > $1.score }
-        return scored.map(\.style)
+        // Best first, but each mood gets heard before any speaks twice in a row.
+        var out: [CarouselStyle] = [], heard: [CarouselStyle.Tone: Int] = [:]
+        while !scored.isEmpty {
+            func value(_ i: Int) -> Double { scored[i].score - 0.09 * Double(heard[scored[i].style.tone, default: 0]) }
+            let best = scored.indices.max { value($0) == value($1) ? scored[$0].order > scored[$1].order : value($0) < value($1) }!
+            let style = scored.remove(at: best).style
+            heard[style.tone, default: 0] += 1; out.append(style)
+        }
+        return out
     }
 }
 

@@ -115,6 +115,13 @@ import Testing
         #expect(kraft.layers.contains { $0.textRole == "title" && $0.string == "Lisbon" }, "the town comes from the photos' own coordinates")
     }
 
+    @Test func theThemeFileIsSound() throws {
+        let library = try ThemeLibrary.load()
+        #expect(library.themes.count >= 12)
+        #expect(library.problems(fontIDs: Set(BundledFonts.registeredIDs)) == [])
+        #expect(Set(StyleLibrary.all.map(\.id)).count == StyleLibrary.all.count, "two looks share an id")
+    }
+
     @Test func aTiltedPrintIsDrawnOnBothSidesOfACut() {
         // The bare frame stops short of the cut; its paper and its tilt do not.
         let layer = DocumentLayer(id: "a", kind: .photo, frame: UnitRect(x: 0.2, y: 0.3, width: 0.295, height: 0.4), rotation: 6, slideHint: 0, assetID: AssetID(rawValue: "x"), mount: .polaroid)

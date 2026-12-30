@@ -4,7 +4,7 @@ import Foundation
 
 extension StyleLibrary {
     /// Phone-interface collage: lock-screen clock with real time, photo-library grids, message bubbles and media card.
-    static let cameraRoll = CarouselStyle(id: "camera-roll", name: "Camera Roll",
+    static let cameraRoll = CarouselStyle(id: "camera-roll", name: "Camera Roll", tone: .playful,
         blurb: "A phone-interface collage: lock-screen clock, photo-library grid, message bubbles and a media card.",
         suits: { 0.68 + 0.16 * min(1, Double($0.photos.count) / 18) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -266,7 +266,7 @@ extension StyleLibrary {
     }
 
     /// Boarding pass and ticket pages with real town, date, time and photo count, joined by perforations across swipes.
-    static let ticketStub = CarouselStyle(id: "ticket-stub", name: "Ticket Stub",
+    static let ticketStub = CarouselStyle(id: "ticket-stub", name: "Ticket Stub", tone: .retro,
         blurb: "Boarding pass and ticket pages printed with town, date, time and photo count, perforated across swipes.",
         suits: { 0.66 + ($0.facts.place == nil ? 0 : 0.16) + ($0.facts.towns.count > 1 ? 0.08 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -465,7 +465,7 @@ extension StyleLibrary {
     }
 
     /// Black and white newsprint broadsheet: multi-column front page, halftone-feeling monochrome plates and fact headlines.
-    static let sundayPaper = CarouselStyle(id: "sunday-paper", name: "Sunday Paper",
+    static let sundayPaper = CarouselStyle(id: "sunday-paper", name: "Sunday Paper", tone: .editorial,
         blurb: "Black-and-white newsprint: multi-column front page, monochrome plates and headlines built from real facts.",
         suits: { 0.68 + ($0.facts.days.count > 1 ? 0.14 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -750,7 +750,7 @@ extension StyleLibrary {
     }
 
     /// Two spot colours on off-white uncoated stock, big overprinting circles and blocks across swipes, bold grotesque type.
-    static let riso = CarouselStyle(id: "riso", name: "Riso",
+    static let riso = CarouselStyle(id: "riso", name: "Riso", tone: .bold,
         blurb: "Two spot colours on off-white: bold grotesque type and big overprinting circles and blocks across swipes.",
         suits: { 0.72 + 0.14 * min(1, Double($0.photos.count) / 16) }) { b in
         var voice = StyleVoice(b.story.facts)

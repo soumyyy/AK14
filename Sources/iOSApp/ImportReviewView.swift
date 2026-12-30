@@ -368,7 +368,7 @@ final class ImportReviewModel {
             options[index] = StoryOption(id: option.id, title: option.title, slides: slides,
                                          stylePackPin: option.stylePackPin, generationMode: option.generationMode,
                                          runDirectory: option.runDirectory, sourceFolder: option.sourceFolder,
-                                         modelAssistRequested: option.modelAssistRequested, blurb: option.blurb)
+                                         modelAssistRequested: option.modelAssistRequested, blurb: option.blurb, tone: option.tone)
             return slides
         } catch {
             state = .failed("Could not update this option: \(error.localizedDescription)")
@@ -1431,6 +1431,8 @@ private struct OptionsReviewStage: View {
     @State private var sharePresented = false
     @State private var shareExport: (editor: EditorModel, document: CanvasDocument, revision: Int)?
     @State private var retryingGeneration = false
+    /// Nil shows every look, best first.
+    @State private var tone: CarouselStyle.Tone?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var option: StoryOption? { model.selectedOption }
@@ -1516,6 +1518,7 @@ private struct OptionsReviewStage: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("selectedStyle")
             }
+            tonePicker.padding(.bottom, 6)
             optionPicker.padding(.bottom, 8)
             if showFallbackBanner { fallbackBanner }
         }
@@ -1567,12 +1570,43 @@ private struct OptionsReviewStage: View {
         }
     }
 
+    private var shownOptions: [StoryOption] { model.options.filter { tone == nil || $0.tone == tone } }
+
+    /// Browse by mood. Choosing one opens its best look.
+    private var tonePicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                let tones = CarouselStyle.Tone.allCases.filter { t in model.options.contains { $0.tone == t } }
+                toneChip("For you", nil)
+                ForEach(tones, id: \.self) { toneChip($0.rawValue.prefix(1).uppercased() + $0.rawValue.dropFirst(), $0) }
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+    }
+    private func toneChip(_ title: String, _ value: CarouselStyle.Tone?) -> some View {
+        let selected = tone == value
+        return Button {
+            tone = value
+            if let first = shownOptions.first, !shownOptions.contains(where: { $0.id == model.selectedOptionID }) { model.selectOption(first) }
+        } label: {
+            Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? AK14Palette.canvas : AK14Palette.ink)
+                .padding(.horizontal, 13).frame(height: 34)
+                .background(selected ? AK14Palette.ink : AK14Palette.surface, in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(exportBusy || retryingGeneration)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     /// Every look as its own cover, made from these photos.
     private var optionPicker: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(model.options.enumerated()), id: \.element.id) { index, candidate in
+                    ForEach(Array(shownOptions.enumerated()), id: \.element.id) { index, candidate in
                         optionCover(candidate, index: index).id(candidate.id)
                     }
                 }

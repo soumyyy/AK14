@@ -4,7 +4,7 @@ import Foundation
 
 extension StyleLibrary {
     /// Full-bleed photos with the title standing behind the people in them.
-    static let headline = CarouselStyle(id: "headline", name: "Headline",
+    static let headline = CarouselStyle(id: "headline", name: "Headline", tone: .editorial,
         blurb: "Big, quiet photos, edge to edge. The title stands behind you, not on top of you.", most: 13,
         suits: { 0.8 + 0.1 * $0.share(.people) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, limit = b.queue.count
@@ -83,7 +83,7 @@ extension StyleLibrary {
     }
 
     /// A magazine about the trip. Every number in it was counted from the roll.
-    static let theIssue = CarouselStyle(id: "the-issue", name: "The Issue",
+    static let theIssue = CarouselStyle(id: "the-issue", name: "The Issue", tone: .editorial,
         blurb: "A travel magazine with a masthead, columns and pull quotes. The facts in it are yours.", most: 21,
         suits: { 0.72 + ($0.facts.days.count > 1 ? 0.12 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -180,7 +180,7 @@ extension StyleLibrary {
     }
 
     /// Tight tiles, one fat word, small talk.
-    static let dumpGrid = CarouselStyle(id: "dump-grid", name: "Dump Grid",
+    static let dumpGrid = CarouselStyle(id: "dump-grid", name: "Dump Grid", tone: .bold,
         blurb: "Everything at once: tight tiles, one fat word, captions in pills and stickers on the joins.", most: 22,
         suits: { 0.66 + 0.24 * min(1, Double($0.photos.count) / 24) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -226,7 +226,7 @@ extension StyleLibrary {
     }
 
     /// Negatives across the light table, the keepers printed big and circled.
-    static let contactSheet = CarouselStyle(id: "contact-sheet", name: "Contact Sheet",
+    static let contactSheet = CarouselStyle(id: "contact-sheet", name: "Contact Sheet", tone: .retro,
         blurb: "A light table. Film runs through every slide, and the keepers are circled in red.", most: 24,
         suits: { 0.7 + 0.12 * min(1, Double($0.photos.count) / 20) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, black = "ground:flat:111112", cream = "#F1EADB", red = "#E23D28", amber = "#F0A23A"
@@ -277,7 +277,7 @@ extension StyleLibrary {
     }
 
     /// Every slide takes its colour from the photo on it.
-    static let colourStory = CarouselStyle(id: "colour-story", name: "Colour Story",
+    static let colourStory = CarouselStyle(id: "colour-story", name: "Colour Story", tone: .bold,
         blurb: "Each slide is painted from its own photo, with arches, circles and prints that step over the colour change.", most: 16,
         suits: { 0.7 + 0.2 * min(1, Double(Set($0.photos.compactMap { p in p.features?.color.map { c in Int(atan2(c.b, c.a) * 2) } }).count) / 5) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts
@@ -332,7 +332,7 @@ extension StyleLibrary {
     }
 
     /// Faces only, four to a strip, straight out of the booth.
-    static let photobooth = CarouselStyle(id: "photobooth", name: "Photobooth",
+    static let photobooth = CarouselStyle(id: "photobooth", name: "Photobooth", tone: .playful,
         blurb: "Booth strips made from everyone’s faces, in black and white and faded colour.",
         suits: { $0.portraits.count < 6 ? 0 : 0.5 + 0.4 * min(1, Double($0.portraits.count) / 14) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, portraits = b.story.portraits
@@ -402,7 +402,7 @@ extension StyleLibrary {
     }
 
     /// Tape stills between black bars, with the recorder's own readout on the bars where it can be read.
-    static let camcorder = CarouselStyle(id: "camcorder", name: "Camcorder",
+    static let camcorder = CarouselStyle(id: "camcorder", name: "Camcorder", tone: .retro,
         blurb: "Stills off an old tape, stamped with the time each one was taken.", most: 14,
         suits: { 0.6 + 0.35 * min(1, $0.darkness * 1.1) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, white = "#F3F1EC", amber = "#FFA726", bar = 118.0
@@ -437,7 +437,7 @@ extension StyleLibrary {
     }
 
     /// White wall, thin frames, museum labels.
-    static let galleryWall = CarouselStyle(id: "gallery-wall", name: "Gallery Wall",
+    static let galleryWall = CarouselStyle(id: "gallery-wall", name: "Gallery Wall", tone: .quiet,
         blurb: "Prints hung on a white wall with labels. The quiet one.", most: 17, suits: { _ in 0.68 }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, ink = "#26241F", quiet = "#6F6A60", ground = "ground:paper:E9E4DA"
         func plate(_ b: inout Board, _ p: StylePhoto, _ x: Double, _ y: Double, _ w: Double) {

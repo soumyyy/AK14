@@ -648,3 +648,10 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [ ] Owner rates the looks; cut or rebuild the weak ones
 ### Review
 - Suite 211 of 212 (the known timing guard) before the four new tests, which pass. Device build succeeds.
+
+## Grown-up looks as data (2026-12-30)
+- [x] Themes and pages in `themes.json`; one engine; 12 themes (Monograph, Index, Linen, City Guide, Silver, Concrete, Noir, Oxblood, Forest, Nocturne, Checker, Feed)
+- [x] Merged Camera Roll, Ticket Stub, Sunday Paper and Riso (Neon)
+- [x] Mood on every look; mood filter in the app; rough drafts from existing thumbnails
+- [ ] Serve `themes.json` from the Worker so looks ship without a release (needs owner go-ahead to deploy)
+- [ ] On the iPhone: check the mood filter and time the draft stage for 28 looks

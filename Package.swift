@@ -13,7 +13,7 @@ let package = Package(
         .executable(name: "ak14", targets: ["CLI"]),
     ],
     targets: [
-        .target(name: "Core", resources: [.copy("Resources/cities.tsv"), .copy("Resources/cities-LICENSE.txt")]),
+        .target(name: "Core", resources: [.copy("Resources/cities.tsv"), .copy("Resources/themes.json"), .copy("Resources/cities-LICENSE.txt")]),
         .target(name: "Analysis", dependencies: ["Core"]),
         .target(name: "Director", dependencies: ["Core", "Render"], resources: [.copy("Resources/Prompts")]),
         .target(name: "Render", dependencies: ["Core"], resources: [.copy("Resources/StylePacks"), .copy("Resources/Assets")]),

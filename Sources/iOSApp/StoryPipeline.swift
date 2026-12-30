@@ -18,6 +18,7 @@ struct StoryOption: Identifiable, Sendable {
     var modelAssistRequested: Bool = false
     /// One line on the look, for options made by the style library.
     var blurb: String?
+    var tone: CarouselStyle.Tone?
 
     enum GenerationMode: String, Codable, Sendable { case photosOnly, modelDirected }
 }
@@ -284,8 +285,8 @@ struct StoryPipeline: Sendable {
             try Task.checkCancellation()
             progress("Rendering \(look.style.name) · \(offset + 1) of \(looks.count)")
             let id = look.document.id
-            // Half-size from display copies: quick enough to browse every look. The editor sharpens the one that is
-            // opened, and export always draws from the originals.
+            // Covers are what gets browsed, so they are drawn well; the rest are rough drafts from thumbnails the
+            // analysis already made. The editor sharpens the look that is opened, and export uses the originals.
             styleSlides[id] = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
                                                           directory: runRoot.appending(path: "slides/\(id)", directoryHint: .isDirectory))
             try store.write(look.document, to: "documents/\(id).json")
@@ -327,7 +328,7 @@ struct StoryPipeline: Sendable {
             guard let slides = styleSlides[look.document.id], !slides.isEmpty else { return nil }
             return StoryOption(id: look.document.id, title: look.style.name, slides: slides, stylePackPin: stylePackPin,
                                generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
-                               modelAssistRequested: attemptedModelAssist, blurb: look.style.blurb)
+                               modelAssistRequested: attemptedModelAssist, blurb: look.style.blurb, tone: look.style.tone)
         }
         let plain = presentationOrder.filter { byID[$0]?.isEmpty == false && coverWords[$0] == nil }
         let options = styled + presentationOrder.compactMap { id -> StoryOption? in
@@ -358,7 +359,7 @@ struct StoryPipeline: Sendable {
         let finalRoot = runsRoot.appending(path: runID, directoryHint: .isDirectory)
         try FileManager.default.moveItem(at: stagingRoot, to: finalRoot)
         let promotedOptions = options.map { option in
-            StoryOption(id: option.id, title: option.title, slides: option.slides.map { finalRoot.appending(path: $0.path.replacingOccurrences(of: stagingRoot.path + "/", with: "")) }, stylePackPin: option.stylePackPin, generationMode: option.generationMode, runDirectory: finalRoot, sourceFolder: option.sourceFolder, modelAssistRequested: option.modelAssistRequested, blurb: option.blurb)
+            StoryOption(id: option.id, title: option.title, slides: option.slides.map { finalRoot.appending(path: $0.path.replacingOccurrences(of: stagingRoot.path + "/", with: "")) }, stylePackPin: option.stylePackPin, generationMode: option.generationMode, runDirectory: finalRoot, sourceFolder: option.sourceFolder, modelAssistRequested: option.modelAssistRequested, blurb: option.blurb, tone: option.tone)
         }
         completedRun = true
         return promotedOptions
@@ -369,9 +370,9 @@ struct StoryPipeline: Sendable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let drawn = await Array(0..<document.slideCount).asyncMap(limit: 3) { slide -> Result<URL, Error> in
             Result {
-                let image = try DocumentRenderer().previewSlide(document, slide: slide, scale: 0.5, photos: photos) { photo in
+                let image = try DocumentRenderer().previewSlide(document, slide: slide, scale: slide == 0 ? 0.5 : 0.3, photos: photos) { photo in
                     let original = folder.appending(path: photo.sourceRelativePaths[0])
-                    return (try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: original, tier: .display)) ?? original
+                    return (try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: original, tier: slide == 0 ? .display : .analysis)) ?? original
                 }
                 let url = directory.appending(path: String(format: "slide-%02d.jpg", slide + 1))
                 try DocumentRenderer.writeJPEG(image, to: url)

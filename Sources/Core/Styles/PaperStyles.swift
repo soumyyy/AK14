@@ -4,7 +4,7 @@ import Foundation
 
 extension StyleLibrary {
     /// Photos run edge to edge along the whole strip, with prints taped over the joins and a title cut from magazines.
-    static let cutAndPaste = CarouselStyle(id: "cut-and-paste", name: "Cut & Paste",
+    static let cutAndPaste = CarouselStyle(id: "cut-and-paste", name: "Cut & Paste", tone: .playful,
         blurb: "One long collage. Photos run through every swipe, with taped prints, cut-out letters and your own people as stickers.", least: 3, most: 19,
         suits: { 0.7 + 0.3 * min(1, $0.share(.place) * 2.5) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -111,7 +111,7 @@ extension StyleLibrary {
     }
 
     /// Kraft board, grid paper, polaroids, washi and handwriting.
-    static let kraft = CarouselStyle(id: "kraft", name: "Kraft",
+    static let kraft = CarouselStyle(id: "kraft", name: "Kraft", tone: .playful,
         blurb: "A scrapbook on kraft board: polaroids, torn paper, washi tape and notes in marker.", most: 17, suits: { _ in 0.86 }) { b in
         var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts
@@ -204,7 +204,7 @@ extension StyleLibrary {
         return (lines + [line]).joined(separator: "|")
     }
     /// Dotted notebook, polaroids and a route drawn from slide to slide.
-    static let fieldNotes = CarouselStyle(id: "field-notes", name: "Field Notes",
+    static let fieldNotes = CarouselStyle(id: "field-notes", name: "Field Notes", tone: .playful,
         blurb: "A travel notebook. A dotted route runs through every slide, from day to day and town to town.", least: 2, most: 18,
         suits: { 0.62 + (($0.facts.days.count > 1) ? 0.18 : 0) + ($0.facts.towns.count > 1 ? 0.12 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
@@ -264,7 +264,7 @@ extension StyleLibrary {
     }
 
     /// Postcards from the trip: airmail edges, stamps, postmarks with the real town and date.
-    static let airMail = CarouselStyle(id: "air-mail", name: "Air Mail",
+    static let airMail = CarouselStyle(id: "air-mail", name: "Air Mail", tone: .retro,
         blurb: "Postcards home, with stamps and postmarks from where and when each photo was taken.", least: 2, most: 16,
         suits: { $0.facts.place == nil ? 0.45 : 0.78 }) { b in
         var voice = StyleVoice(b.story.facts)
