@@ -14,18 +14,18 @@ struct StyleVoice {
     private static func lines(for p: StylePhoto) -> [String] {
         let faces = p.faces.count
         var out: [String] = []
-        if has(p, ["haze", "fog"]) || (has(p, ["cloudy"]) && has(p, ["hill", "mountain"])) { out += ["head in the clouds", "somewhere up there", "no view, 10/10"] }
+        if has(p, ["haze", "fog"]) || (has(p, ["cloudy"]) && has(p, ["hill", "mountain"])) { out += ["head in the clouds", "somewhere up there", "no view, 10/10", "fog did its thing", "above it all"] }
         if has(p, ["ocean", "beach", "water_body", "shore"]) { out += ["salt air", "low tide", "feet in"] }
         if has(p, ["sunset", "sunrise"]) { out += ["last light", "wait for it"] }
         if has(p, ["night"]) { out += ["way past bedtime", "still up"] }
         if has(p, ["food", "dessert", "drink", "tableware", "plate"]) { out += ["seconds, obviously", "worth the drive"] }
         if faces >= 5 { out += ["the whole lot", "everyone, for once", "nobody blinked"] }
-        else if faces == 2 { out += ["these two", "partners in crime", "not even posing"] }
-        else if faces >= 3 { out += ["my people", "good company"] }
-        else if p.kind == .people { out += ["don’t look now", "caught it", "one for the frame"] }
-        if has(p, ["hill", "mountain"]) { out += ["the long way up", "all this green"] }
-        if has(p, ["agriculture", "farm", "plant", "shrub"]) { out += ["tea country air", "green on green"].filter { !$0.contains("tea") } }
-        if p.kind == .place { out += ["pull over here", "look at that", "this view"] }
+        else if faces == 2 { out += ["these two", "partners in crime", "not even posing", "a good pair"] }
+        else if faces >= 3 { out += ["my people", "good company", "same five jokes", "this lot again"] }
+        else if p.kind == .people { out += ["caught it", "one for the frame", "this one", "exactly like this", "full charm", "no notes"] }
+        if has(p, ["hill", "mountain"]) { out += ["the long way up", "all this green", "worth the climb"] }
+        if has(p, ["agriculture", "farm", "plant", "shrub"]) { out += ["green on green", "every shade of green"] }
+        if p.kind == .place { out += ["look at that", "this view", "could stay here", "stop the car"] }
         if p.kind == .detail { out += ["small things", "keep this one"] }
         return out
     }
@@ -36,8 +36,10 @@ struct StyleVoice {
     /// What goes under a print: the town, then the time, then a line about the picture.
     mutating func caption(_ p: StylePhoto) -> String {
         turn += 1
-        let options: [String?] = turn % 3 == 0 ? [note(p), p.town?.lowercased(), p.clock] : turn % 3 == 1 ? [p.town?.lowercased(), note(p), p.clock] : [p.clock, note(p)]
-        return options.compactMap { $0 }.first { turn % 3 != 1 || !said.contains($0) }.map { said.insert($0); return $0 } ?? p.clock ?? ""
+        // Mostly words. A time now and then says more than a time under everything.
+        if turn % 4 == 0, let clock = p.clock { return clock }
+        if let town = p.town?.lowercased(), !said.contains(town) { said.insert(town); return town }
+        return note(p) ?? p.clock ?? ""
     }
     /// A short exchange. Numbers and places in it are real.
     mutating func chat() -> (String, String)? {

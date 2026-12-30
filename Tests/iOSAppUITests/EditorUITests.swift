@@ -127,7 +127,7 @@ final class EditorUITests: XCTestCase {
         let generate = app.buttons["Create options"]
         XCTAssertTrue(generate.waitForExistence(timeout: 20))
         generate.tap()
-        XCTAssertTrue(app.staticTexts["Choose an option"].waitForExistence(timeout: 300))
+        XCTAssertTrue(app.descendants(matching: .any)["selectedStyle"].waitForExistence(timeout: 300))
         XCTAssertTrue(app.buttons["Save to Photos"].waitForExistence(timeout: 30))
         return app
     }

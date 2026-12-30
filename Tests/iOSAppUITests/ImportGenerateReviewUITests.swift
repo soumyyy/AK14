@@ -67,7 +67,7 @@ final class ImportGenerateReviewUITests: XCTestCase {
         let generate = app.buttons["Create options"]
         XCTAssertTrue(generate.waitForExistence(timeout: 20))
         generate.tap()
-        XCTAssertTrue(app.staticTexts["Choose an option"].waitForExistence(timeout: 300),
+        XCTAssertTrue(app.descendants(matching: .any)["selectedStyle"].waitForExistence(timeout: 300),
                       "Expected the generated option review screen")
         // Pick an option that has at least two slides so a reorder is possible; the simulator library varies.
         let optionButtons = app.buttons.matching(NSPredicate(format: "label CONTAINS ' slides' AND NOT (label BEGINSWITH 'Share') AND NOT (label BEGINSWITH 'Save')"))

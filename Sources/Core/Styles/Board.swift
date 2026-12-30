@@ -23,6 +23,7 @@ struct Board {
     private var skipped: [AssetID: Int] = [:]
     private var announced = 0
     private var lifted: Set<AssetID> = []
+    private var recentStickers: [String] = []
     private var backgrounds: [String] = []
     private var grain: [Double] = []
     private var z = 0
@@ -72,8 +73,11 @@ struct Board {
     /// The next photo that suits the box, looking a few ahead so the story stays in order.
     mutating func take(_ boxAspect: Double, ahead: Int = 4, prefer kind: StylePhoto.Kind? = nil, max cost: Double = .infinity,
                        where allowed: (StylePhoto) -> Bool = { _ in true }) -> StylePhoto? {
+        // Never reach into tomorrow while today still has photos waiting, unless nothing else will do.
+        let today = queue.first?.day
         let window = upcoming(ahead).enumerated().filter { allowed($0.element) }.map { offset, photo in
-            (offset, Self.fitCost(photo, boxAspect) + 0.07 * Double(offset) - 0.12 * Double(skipped[photo.id, default: 0]) + (kind != nil && photo.kind != kind ? 0.25 : 0))
+            (offset, Self.fitCost(photo, boxAspect) + 0.07 * Double(offset) - 0.12 * Double(skipped[photo.id, default: 0]) + (kind != nil && photo.kind != kind ? 0.25 : 0)
+             + (photo.day != nil && today != nil && photo.day != today && offset < queue.count - 1 ? 0.6 : 0))
         }
         guard let best = window.min(by: { $0.1 < $1.1 }), best.1 <= cost else { return nil }
         for passed in queue.prefix(best.0) { skipped[passed.id, default: 0] += 1 }
@@ -123,6 +127,12 @@ struct Board {
                            w: h.width / crop.width * final.w, h: h.height / crop.height * final.h).intersection(final)
             if body.area > 0 { bodies.append(body) }
         }
+        // On a plate of food or a sign, the plate or the sign is who the picture is of.
+        if p.kind == .detail, let s = p.features?.salientRegions.max(by: { $0.width * $0.height < $1.width * $1.height }) {
+            let subject = Box(x: final.x + (s.x - crop.x) / crop.width * final.w, y: final.y + (s.y - crop.y) / crop.height * final.h,
+                              w: s.width / crop.width * final.w, h: s.height / crop.height * final.h).intersection(final)
+            if subject.area > 0 { bodies.append(subject) }
+        }
         return final
     }
 
@@ -142,10 +152,13 @@ struct Board {
     func cutsSomeone(_ p: StylePhoto, _ crop: UnitRect, _ box: Box) -> Bool {
         // Vision misses people who are lying down or turned away; with anyone in the frame its salient region
         // stands in for them.
+        // It also undercounts a crowd, so a group is never split at all.
+        let crowd = max(p.faces.count, p.features?.humans.filter { $0.height >= 0.08 }.count ?? 0) > 2
         let subject = p.kind == .people ? p.features?.salientRegions.max { $0.width * $0.height < $1.width * $1.height } : nil
         var seam = (box.x / W).rounded(.down) * W + W
         while seam < box.x + box.w - 1 {
             if seam > box.x + 1 {
+                if crowd { return true }
                 let x = crop.x + (seam - box.x) / box.w * crop.width
                 if CropPlanner.cutsPerson(atX: x, p.features) { return true }
                 if let subject, subject.width < 0.9, x > subject.x + 0.06 * subject.width, x < subject.x + 0.94 * subject.width { return true }
@@ -165,7 +178,7 @@ struct Board {
     /// A photo whose subject can be lifted out as a sticker: one person or a close pair, sharp enough, with
     /// room around them so no arm is sliced off by the edge of the frame.
     static func stickerBody(_ p: StylePhoto) -> UnitRect? {
-        guard let f = p.features, f.humans.count <= 2, f.faces.count <= 2,
+        guard let f = p.features, f.humans.count <= 2, (1...2).contains(f.faces.count),
               let largest = f.humans.max(by: { $0.height * $0.width < $1.height * $1.width }) else { return nil }
         let body = CropPlanner.union(f.humans.filter { $0.height > largest.height * 0.5 })
         guard body.height >= 0.26, body.width < 0.62, body.x > 0.1, body.x + body.width < 0.9, body.y > 0.02,
@@ -273,6 +286,14 @@ struct Board {
     }
 
     // MARK: Small helpers
+
+    private static let drawn = ["smiley", "daisy", "sun", "butterfly", "cherry", "cloud", "leaf", "bolt"]
+    /// A drawn sticker that has not been used lately.
+    mutating func nextSticker() -> String {
+        let fresh = Self.drawn.filter { !recentStickers.contains($0) }, choice = pick(fresh)
+        recentStickers = Array((recentStickers + [choice]).suffix(5))
+        return choice
+    }
 
     mutating func tilt(_ most: Double) -> Double { rng.range(-most, most) }
     mutating func pick<T>(_ values: [T]) -> T { values[Int(rng.next() % UInt64(values.count))] }

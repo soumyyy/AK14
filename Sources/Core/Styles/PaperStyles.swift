@@ -5,13 +5,13 @@ import Foundation
 extension StyleLibrary {
     /// Photos run edge to edge along the whole strip, with prints taped over the joins and a title cut from magazines.
     static let cutAndPaste = CarouselStyle(id: "cut-and-paste", name: "Cut & Paste",
-        blurb: "One long collage. Photos run through every swipe, with taped prints, cut-out letters and your own people as stickers.", least: 3,
+        blurb: "One long collage. Photos run through every swipe, with taped prints, cut-out letters and your own people as stickers.", least: 3, most: 19,
         suits: { 0.7 + 0.3 * min(1, $0.share(.place) * 2.5) }) { b in
         var voice = StyleVoice(b.story.facts)
         let H = b.H, W = b.W, facts = b.story.facts
         // Every third photo or so becomes a print; the rest run full height.
         let count = b.queue.count
-        let slides = max(2, min(12, Int((Double(count) / 1.9).rounded())))
+        let slides = max(2, min(b.story.isExact ? 20 : 9, Int((Double(count) / 1.9).rounded())))
         for _ in 0..<slides { b.addSlide("ground:flat:17171A") }
         let end = Double(slides) * W
         var x = 0.0, joins: [Double] = [], bases: [(StylePhoto, Box)] = []
@@ -52,28 +52,6 @@ extension StyleLibrary {
         let titleSpots = [70.0, 130, H - letterH - 90, H - letterH - 160]
         let titleBox = titleSpots.map { Box(x: 60, y: $0, w: 960, h: letterH) }.first { b.isClear($0) } ?? Box(x: 60, y: 70, w: 960, h: letterH)
         b.art("letters", titleBox, text: String(title), counts: true)
-        // Prints over the joins, high then low.
-        var high = false
-        for join in joins.dropLast() {
-            high.toggle()
-            guard let p = b.take(0.82, ahead: 5, max: 1) else { break }
-            let w = b.rng.range(380, 450), aspect = p.isWide ? 1.28 : 0.82, width = p.isWide ? w * 1.25 : w, h = width / aspect
-            var best: (Double, Box)?
-            for dx in stride(from: -330.0, through: 330, by: 55) { for y in [70.0, 150, 260, H * 0.42, H - h - 260, H - h - 150, H - h - 80] {
-                let box = Box(x: join + dx - width / 2, y: y, w: width, h: h)
-                if box.x < 30 || box.x + width > end - 30 || !b.isClear(Box(x: box.x - 20, y: y - 20, w: width + 40, h: h + 40)) || b.hides(box) { continue }
-                let crop = CropPlanner.cover(imageAspect: p.aspect, boxAspect: width / h, features: p.features)
-                if b.cutsSomeone(p, crop, box) { continue }
-                let cost = abs(dx) / 330 + (high == (y < H / 2) ? 0 : 0.9)
-                if best == nil || cost < best!.0 { best = (cost, box) }
-            } }
-            guard let (_, box) = best else { b.putBack(p); continue }
-            let angle = b.tilt(5)
-            b.photo(p, box, .init(rotation: angle, mount: .print))
-            let tint = b.pick(["#E9C46A", "#E07A5F", "#81B29A", "#F2B5C4", "#8FB8DE"]), washi = b.pick(["washi-stripe", "washi-dots", "washi-check", "washi"])
-            b.art(washi, Box(x: box.x + box.w / 2 - 95, y: box.y - 40, w: 190, h: 52), rotation: angle + b.tilt(6), tint: tint)
-        }
-        // Between them: people cut out of other photos, a word, a conversation.
         // Later slides get cut-out words of their own, each true of the photo it sits on.
         var spelled: Set<String> = [facts.title]
         for slide in stride(from: 3, to: slides, by: 3) {
@@ -86,30 +64,55 @@ extension StyleLibrary {
                 b.art("letters", Box(x: left + 60, y: y, w: w, h: h), rotation: b.tilt(3), text: word, counts: true)
             }
         }
+        // Prints over the joins, high then low.
+        var high = false, prints: [Box] = []
+        for join in joins.dropLast() {
+            high.toggle()
+            guard let p = b.take(0.82, ahead: 5, max: 1) else { break }
+            let w = b.rng.range(380, 450), aspect = p.isWide ? 1.28 : 0.82, width = p.isWide ? w * 1.25 : w, h = width / aspect
+            var best: (Double, Box)?
+            for dx in stride(from: -330.0, through: 330, by: 55) { for y in [70.0, 150, 260, H * 0.42, H - h - 260, H - h - 150, H - h - 80] {
+                let box = Box(x: join + dx - width / 2, y: y, w: width, h: h)
+                if box.x < 30 || box.x + width > end - 30 || !b.isClear(Box(x: box.x - 20, y: y - 20, w: width + 40, h: h + 40)) || b.hides(box) || prints.contains(where: { $0.intersection(box).area > 0.06 * box.area }) { continue }
+                let crop = CropPlanner.cover(imageAspect: p.aspect, boxAspect: width / h, features: p.features)
+                if b.cutsSomeone(p, crop, box) { continue }
+                let cost = abs(dx) / 330 + (high == (y < H / 2) ? 0 : 0.9)
+                if best == nil || cost < best!.0 { best = (cost, box) }
+            } }
+            guard let (_, box) = best else { b.putBack(p); continue }
+            let angle = b.tilt(5)
+            prints.append(box)
+            b.photo(p, box, .init(rotation: angle, mount: .print))
+            let tint = b.pick(["#E9C46A", "#E07A5F", "#81B29A", "#F2B5C4", "#8FB8DE"]), washi = b.pick(["washi-stripe", "washi-dots", "washi-check", "washi"])
+            b.art(washi, Box(x: box.x + box.w / 2 - 95, y: box.y - 40, w: 190, h: 52), rotation: angle + b.tilt(6), tint: tint)
+        }
+        // Between them: people cut out of other photos, a word, a conversation.
         for slide in 0..<slides {
             let left = Double(slide) * W
             if slide % 2 == 1 {
                 let near = bases.filter { $0.1.x < left + 2 * W && $0.1.x + $0.1.w > left - W }.map { Optional($0.0) }
                 if let p = b.person(avoiding: near, turn: slide) {
                     let size = b.rng.range(460, 580)
-                    b.cutout(p, height: size, at: [(left + W * (slide == slides - 1 ? 0.75 : 1), H - size / 2 - 20), (left + W * 0.8, H - size / 2 - 30), (left + W * 0.25, H - size / 2 - 30), (left + W * 0.5, H - size / 2 - 30)], rotation: b.tilt(4))
+                    b.cutout(p, height: size, at: [(left + W * 0.72, H - size / 2 - 20), (left + W * 0.25, H - size / 2 - 30), (left + W * 0.5, H - size / 2 - 30)], rotation: b.tilt(4))
                 }
             }
-            if slide % 2 == 0, let (theirs, mine) = voice.chat() {
+            if slide % 2 == 0 || slide == slides - 1, let (theirs, mine) = slide == slides - 1 ? ("one more photo", "last one i swear") : voice.chat() {
                 let w1 = Board.width(theirs, 36) + 74, w2 = Board.width(mine, 36) + 74
                 let spots: [(Double, Double)] = [(60, H - 260), (420, H - 260), (60, H * 0.55), (400, 90), (60, 330), (420, H * 0.62)]
                 if let (dx, y) = spots.first(where: { b.isClear(Box(x: left + $0.0, y: $0.1, w: max(w1, w2) + 70, h: 176)) }) {
                     b.bubble(theirs, x: left + dx, y: y); b.bubble(mine, x: left + dx + 70 + max(0, w1 - w2), y: y + 94, mine: true)
                 }
             }
-            let sticker = b.pick(["smiley", "daisy", "sun", "butterfly", "cherry", "cloud", "leaf", "bolt"]), s = b.rng.range(130, 190)
+            // Every other slide, so each one lands.
+            guard slide % 2 == 0 else { continue }
+            let sticker = b.nextSticker(), s = b.rng.range(140, 200)
             b.pin(sticker, w: s, h: s, at: (slide == slides - 1 ? [] : [(left + W, H * 0.34), (left + W, H * 0.62)]) + [(left + 150, H * 0.42), (left + W - 160, 170), (left + 170, H - 170), (left + W / 2, 150)], rotation: b.tilt(14))
         }
     }
 
     /// Kraft board, grid paper, polaroids, washi and handwriting.
     static let kraft = CarouselStyle(id: "kraft", name: "Kraft",
-        blurb: "A scrapbook on kraft board: polaroids, torn paper, washi tape and notes in marker.", suits: { _ in 0.86 }) { b in
+        blurb: "A scrapbook on kraft board: polaroids, torn paper, washi tape and notes in marker.", most: 17, suits: { _ in 0.86 }) { b in
         var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts
         let pinks = ["#EFA9B4", "#A9C7DD", "#F2D06B", "#B7CDA4", "#E8A07C"]
@@ -129,7 +132,7 @@ extension StyleLibrary {
         b.pin("butterfly", w: 150, h: 150, at: [(x + 925, 470), (x + 960, 330)], rotation: 16, tint: "#4C8FC9")
         b.pin("daisy", w: 170, h: 170, at: [(x + W - 20, H - 190), (x + 930, H - 130)], rotation: 10)
         var flip = false, count = 0
-        while b.hasPhotos, b.hasRoom, b.slides < 15 {
+        while b.hasPhotos, b.hasRoom {
             x = b.addSlide("ground:kraft"); flip.toggle(); count += 1
             let colour = pinks[count % pinks.count]
             // Papers first; the far one always reaches over the cut.
@@ -172,7 +175,7 @@ extension StyleLibrary {
             }
             let corner = (x + (flip ? 810 : 280), H - 200)
             if count % 2 == 0, let p = b.person(avoiding: [back, front], turn: count), b.cutout(p, height: 440, at: [(corner.0, H - 235)], rotation: b.tilt(4)) {
-            } else { b.pin(b.pick(["daisy", "sun", "smiley", "cherry", "leaf"]), w: 185, h: 185, at: [corner], rotation: b.tilt(14)) }
+            } else { b.pin(b.nextSticker(), w: 185, h: 185, at: [corner], rotation: b.tilt(14)) }
             // Something always sits on the cut.
             if count % 3 == 1 { b.pin("butterfly", w: 130, h: 130, at: [(x, H * 0.47), (x, H * 0.9), (x, 70)], rotation: b.tilt(20), tint: b.pick(["#E8873A", "#4C8FC9", "#8E6BBF"])) }
             else { b.pin("clip", w: 58, h: 150, at: [(x + (flip ? 560 : 160), 95)], rotation: b.tilt(12)) }
@@ -202,11 +205,12 @@ extension StyleLibrary {
     }
     /// Dotted notebook, polaroids and a route drawn from slide to slide.
     static let fieldNotes = CarouselStyle(id: "field-notes", name: "Field Notes",
-        blurb: "A travel notebook. A dotted route runs through every slide, from day to day and town to town.", least: 2,
+        blurb: "A travel notebook. A dotted route runs through every slide, from day to day and town to town.", least: 2, most: 18,
         suits: { 0.62 + (($0.facts.days.count > 1) ? 0.18 : 0) + ($0.facts.towns.count > 1 ? 0.12 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts, green = "#2F5D46", red = "#C7432F", ground = "ground:dots"
-        let body = max(1, min(15, (b.queue.count - 1 + 1) / 2))
+        // Pairs, with a wide page every third slide and the last photo on its own.
+        let rest = b.queue.count - 1, body = max(1, min(17, rest <= 1 ? 1 : (rest - 1 + 1) / 2 + 1))
         // The route goes down first, under everything.
         var way: [String] = []
         let total = Double(body + 1)
@@ -218,19 +222,28 @@ extension StyleLibrary {
             let w = 830.0, h = min(w / 0.88, H - 460)
             b.photo(p, Box(x: x + 125, y: H - h - 95, w: w, h: h), .init(rotation: -1.6, mount: .stamp))
         }
-        b.line(facts.title.uppercased(), font: "font-unbounded@800", Box(x: x + 70, y: 78, w: 940, h: 150), colour: green, size: 150, outline: 5, role: "title")
+        b.line(facts.title.uppercased(), font: "font-playfairdisplay@900", Box(x: x + 70, y: 70, w: 940, h: 160), colour: green, size: 176, role: "title")
         b.line(facts.range.map { "notes from \($0.lowercased())" } ?? "notes from the road", font: "font-nothingyoucoulddo", Box(x: x + 120, y: 236, w: 840, h: 80), colour: red, size: 62)
         b.pin("heart", w: 110, h: 100, at: [(x + W - 30, H - 150), (x + W - 40, 380)], rotation: 12, tint: red)
         var flip = false
         for slide in 1...body {
             x = Double(slide) * W; flip.toggle()
-            if b.queue.count == 1, let last = b.take(0.86, ahead: 1) {
-                // One left over gets the page to itself.
+            if b.queue.isEmpty { break }
+            if slide == body || b.queue.count == 1, let last = b.take(0.86, ahead: 1) {
+                // The last photo gets the page to itself, and the route ends there.
                 b.photo(last, Box(x: x + 200, y: 150, w: 680, h: min(680 / 0.86, H - 480)), .init(rotation: b.tilt(3), mount: .polaroid, caption: voice.caption(last), captionFont: "font-nothingyoucoulddo", captionColour: "#23402F"))
                 b.line("the end", font: "font-nothingyoucoulddo", Box(x: x + 300, y: H - 170, w: 480, h: 90), colour: red, size: 74)
+                b.pin("pin", w: 90, h: 126, at: [(x + 900, H - 250), (x + 180, H - 170)], tint: red)
                 break
             }
-            let first = b.take(0.86, ahead: 3), second = b.take(0.86, ahead: 3)
+            if slide % 3 == 0, b.queue.count > 2, let wide = b.take(1.3, ahead: 5, max: 0.3, where: { $0.isWide }) {
+                b.photo(wide, Box(x: x + 90, y: flip ? 330 : 100, w: 900, h: 690), .init(rotation: b.tilt(2), mount: .polaroid, caption: voice.caption(wide), captionFont: "font-nothingyoucoulddo", captionColour: "#23402F"))
+                if let fact = b.newDay(wide) { b.line("day \(fact.number), \((fact.town ?? fact.weekday).lowercased())", font: "font-specialelite", Box(x: x + 90, y: flip ? 180 : H - 170, w: 620, h: 60), colour: green, align: "left", size: 54) }
+                else if let note = voice.note(wide) { b.line(note, font: "font-nothingyoucoulddo", Box(x: x + 90, y: flip ? 170 : H - 190, w: 640, h: 90), colour: red, align: "left", size: 76, rotation: -3) }
+                b.pin(b.pick(["heart", "sparkle", "star"]), w: 150, h: 140, at: [(x + 900, flip ? 200 : H - 160)], rotation: b.tilt(12), tint: b.pick([green, red, "#D59B2D"]))
+                continue
+            }
+            let first = b.take(0.86, ahead: 3), second = slide == body - 1 && b.queue.count < 2 ? nil : b.take(0.86, ahead: 3)
             let w = 500.0, h = w / 0.86
             if let first { b.photo(first, Box(x: x + 76, y: flip ? H - h - 175 : 92, w: w, h: h), .init(rotation: b.tilt(4), mount: .polaroid, caption: voice.caption(first), captionFont: "font-nothingyoucoulddo", captionColour: "#23402F")) }
             if let second {
@@ -243,8 +256,8 @@ extension StyleLibrary {
                 b.line("day \(fact.number)", font: "font-specialelite", Box(x: a.x - 92, y: a.y - 56, w: 290, h: 50), colour: green, align: "left", size: 46)
                 b.line([fact.town?.lowercased(), fact.short.lowercased()].compactMap { $0 }.joined(separator: ", "), font: "font-nothingyoucoulddo", Box(x: a.x - 92, y: a.y + 4, w: 300, h: 52), colour: "#3A3A38", align: "left", size: 40)
             } else { b.pin(b.pick(["star", "sparkle", "burst"]), w: 140, h: 140, at: [a], rotation: b.tilt(12), tint: b.pick([green, red, "#D59B2D"])) }
-            if slide % 3 == 1 { b.pin("heart", w: 170, h: 155, at: [c], rotation: b.tilt(12), tint: red) }
-            else if slide % 3 == 2, let p = b.person(avoiding: [first, second], turn: slide), b.cutout(p, height: 420, at: [(c.x, H - 225)], rotation: b.tilt(3)) {}
+            if slide % 4 == 1 { b.pin("heart", w: 170, h: 155, at: [c], rotation: b.tilt(12), tint: red) }
+            else if slide % 4 == 2, let p = b.person(avoiding: [first, second], turn: slide), b.cutout(p, height: 420, at: [(c.x, H - 225)], rotation: b.tilt(3)) {}
             else { b.pin("arrow", w: 200, h: 130, at: [c], rotation: b.tilt(8), tint: green) }
             b.art("washi", Box(x: x - 70, y: flip ? 60 : H - 120, w: 170, h: 44), rotation: b.tilt(14), tint: "#C8A26B")
         }
@@ -252,11 +265,18 @@ extension StyleLibrary {
 
     /// Postcards from the trip: airmail edges, stamps, postmarks with the real town and date.
     static let airMail = CarouselStyle(id: "air-mail", name: "Air Mail",
-        blurb: "Postcards home, with stamps and postmarks from where and when each photo was taken.", least: 2,
+        blurb: "Postcards home, with stamps and postmarks from where and when each photo was taken.", least: 2, most: 16,
         suits: { $0.facts.place == nil ? 0.45 : 0.78 }) { b in
         var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts, navy = "#27477A", red = "#C8372D", ground = "ground:paper:EFE6D4"
-        let slides = max(2, min(15, 1 + b.queue.count / 2))
+        let slides = max(2, min(17, 1 + b.queue.count / 2))
+        // The stamps are the user's own views, printed small.
+        let views = b.story.photos.filter { $0.kind == .place }
+        func postage(_ b: inout Board, _ slide: Int, _ box: Box, _ angle: Double) {
+            guard !views.isEmpty else { b.pin("postage", w: box.w, h: box.h, at: [(box.x + box.w / 2, box.y + box.h / 2)], rotation: angle, text: "\(facts.country ?? "Post")|\(slide)", tint: b.pick([navy, red, "#2F6B4F"])); return }
+            guard b.isClear(box) else { return }
+            b.photo(views[slide % views.count], box, .init(rotation: angle, mount: .stamp, adjustments: PhotoAdjustments(contrast: 0.05, saturation: slide % 2 == 0 ? -1 : -0.3, filmLook: 0.6)))
+        }
         for _ in 0..<slides { b.addSlide(ground) }
         for y in [0, H - 44] { b.art("airmail", Box(x: 0, y: y, w: Double(slides) * W, h: 44)) }
         func mark(_ p: StylePhoto?) -> String {
@@ -280,20 +300,20 @@ extension StyleLibrary {
                 b.shape(Box(x: x + 70, y: 880, w: 940, h: H - 990), "#FFFBF1")
                 b.shape(Box(x: x + 560, y: 915, w: 2, h: H - 1060), "#B9AE98")
                 let closing = closings.count > 1 ? closings.removeFirst() : closings[0]
-                b.text(voice.note(wide).map { "\($0).\n\(closing)" } ?? closing, font: "font-homemadeapple", Box(x: x + 110, y: 925, w: 420, h: H - 1070), size: 40, colour: "#2F3B52", leading: 26)
+                b.text(voice.note(wide).map { "\($0).\n\(closing)" } ?? closing, font: "font-homemadeapple", Box(x: x + 110, y: 925, w: 420, h: H - 1070), size: 46, colour: "#2F3B52", leading: 26)
                 for i in 0..<3 { b.shape(Box(x: x + 600, y: H - 250 + Double(i) * 48, w: 360, h: 2), "#B9AE98") }
-                b.pin("postage", w: 130, h: 160, at: [(x + 910, 985)], text: "\(facts.country ?? "Post")|\(slide)", tint: b.pick([red, "#2F6B4F", "#C98A2B"]))
+                postage(&b, slide, Box(x: x + 850, y: 912, w: 118, h: 146), 0)
                 b.art("postmark", Box(x: x + 590, y: 905, w: 330, h: 172), rotation: 6, text: mark(wide), tint: "#2D3A5E", opacity: 0.85)
                 continue
             }
-            let tall = b.take(0.8, ahead: 4), other = b.take(1.0, ahead: 4)
-            let tw = 610.0, th = tw / 0.8
+            let tall = b.take(0.86, ahead: 4), other = b.take(1.0, ahead: 4)
+            let tw = 600.0, th = tw / 0.86
             if let tall { b.photo(tall, Box(x: x + (flip ? 66 : W - 66 - tw), y: 110, w: tw, h: th), .init(rotation: b.tilt(2), mount: .stamp)) }
-            if let other { b.photo(other, Box(x: x + (flip ? 520 : 64), y: H - 640, w: 490, h: 490), .init(rotation: b.tilt(4), mount: .polaroid, caption: voice.caption(other), captionFont: "font-homemadeapple", captionColour: "#2F3B52")) }
+            if let other { b.photo(other, Box(x: x + (flip ? 566 : 74), y: H - 585, w: 440, h: 440), .init(rotation: b.tilt(4), mount: .polaroid, caption: voice.caption(other), captionFont: "font-caveatbrush", captionColour: "#2F3B52")) }
             let edge = x + (flip ? 850 : 230)
             if let tall { b.art("postmark", Box(x: edge - 175, y: 150, w: 400, h: 210), rotation: b.tilt(12), text: mark(tall), tint: b.pick(["#2D3A5E", "#8C2F28"]), opacity: 0.82, counts: true) }
-            if let tall, let note = voice.note(tall) { b.line(note, font: "font-homemadeapple", Box(x: x + (flip ? 736 : 56), y: 450, w: 288, h: 60), colour: "#2F3B52", size: 36, rotation: -4) }
-            b.pin("postage", w: 170, h: 212, at: [(x + (flip ? 240 : 840), H - 220)], rotation: b.tilt(7), text: "\(facts.country ?? "Post")|\(slide)", tint: b.pick([navy, red, "#2F6B4F", "#C98A2B"]))
+            if let tall, let note = voice.note(tall) { b.line(note, font: "font-homemadeapple", Box(x: x + (flip ? 736 : 56), y: 450, w: 300, h: 80), colour: "#2F3B52", size: 48, rotation: -4) }
+            postage(&b, slide, Box(x: x + (flip ? 150 : 740), y: H - 330, w: 176, h: 220), b.tilt(6))
         }
     }
 }

@@ -25,7 +25,7 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Review your selection"].waitForExistence(timeout: 30))
         snap(app, "studio-02-review")
         app.buttons["Create options"].tap()
-        XCTAssertTrue(app.staticTexts["Choose an option"].waitForExistence(timeout: 120))
+        XCTAssertTrue(app.descendants(matching: .any)["selectedStyle"].waitForExistence(timeout: 120))
         XCTAssertTrue(app.buttons["Save to Photos"].waitForExistence(timeout: 20))
         let canvas = app.descendants(matching: .any)["editorCanvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 20))
@@ -74,7 +74,7 @@ final class ScreenTourUITests: XCTestCase {
         let generate = app.buttons["Create options"]
         XCTAssertTrue(generate.waitForExistence(timeout: 20)); generate.tap()
         Thread.sleep(forTimeInterval: 1.5); snap(app, "06-generating")
-        XCTAssertTrue(app.staticTexts["Choose an option"].waitForExistence(timeout: 300))
+        XCTAssertTrue(app.descendants(matching: .any)["selectedStyle"].waitForExistence(timeout: 300))
         Thread.sleep(forTimeInterval: 2); snap(app, "07-options")
         let slide = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Slide '")).firstMatch
         if slide.waitForExistence(timeout: 10) { slide.tap(); Thread.sleep(forTimeInterval: 1); snap(app, "08-photo-selected") }

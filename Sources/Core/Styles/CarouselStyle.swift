@@ -9,19 +9,21 @@ public struct CarouselStyle: Sendable, Identifiable {
     public let blurb: String
     /// The fewest photos it can make a post from.
     var least = 1
+    /// The most it uses when it may choose. Past about ten slides people stop swiping.
+    var most = 18
     /// How much this story suits the look, 0…1.
     let suits: @Sendable (StyleStory) -> Double
     let layout: @Sendable (inout Board) -> Void
 
     public func compose(_ story: StyleStory) -> CanvasDocument {
-        var board = Board(story, style: id)
+        var board = Board(story.trimmed(to: most), style: id)
         layout(&board)
         return board.document(style: id)
     }
 }
 
 public enum StyleLibrary {
-    public static let version = "styles-1"
+    public static let version = "styles-2"
     public static let all: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
     ]

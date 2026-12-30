@@ -96,8 +96,28 @@ public struct StyleStory: Sendable {
     public var aspect: CarouselAspect
     /// Photos go on the page strictly in order, whatever fits best.
     public var keepOrder = false
+    /// Every photo must appear.
+    public var isExact = false
     public init(photos: [StylePhoto], facts: StoryFacts, seed: UInt64, aspect: CarouselAspect) {
         self.photos = photos; self.facts = facts; self.seed = seed; self.aspect = aspect
+    }
+
+    /// The same story told with at most `count` photos. The cover and the closer stay, and so does the last photo
+    /// of any day; the weakest of the rest go. A tight post beats a complete one.
+    func trimmed(to count: Int) -> StyleStory {
+        guard !isExact, photos.count > count, count > 2 else { return self }
+        var out = self
+        while out.photos.count > count {
+            let perDay = Dictionary(grouping: out.photos, by: \.day).mapValues(\.count)
+            let middle = out.photos.indices.dropFirst().dropLast()
+            guard let weakest = middle.min(by: { a, b in
+                func keep(_ i: Int) -> Double { out.photos[i].strength + (perDay[out.photos[i].day] == 1 ? 0.5 : 0) + (out.photos[i].kind == .detail ? 0.08 : 0) }
+                return keep(a) < keep(b)
+            }) else { break }
+            let gone = out.photos.remove(at: weakest)
+            if gone.kind == .people { out.bench.insert(gone, at: 0) }
+        }
+        return out
     }
 }
 
@@ -149,6 +169,7 @@ public enum StyleStoryBuilder {
         if !request.keepOrder { photos = order(photos, cover: request.cover, aspect: request.aspect) }
         var story = StyleStory(photos: photos, facts: facts, seed: request.seed, aspect: request.aspect)
         story.keepOrder = request.keepOrder
+        story.isExact = request.exact != nil
         if request.exact == nil {
             // Nothing that looks like a photo already shown, and only people: that is all the bench is for.
             for candidate in request.ranked where story.bench.count < 30 && !chosenSet.contains(candidate.assetID) {

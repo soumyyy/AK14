@@ -60,11 +60,12 @@ import Testing
                         #expect(style.compose(story) == document, "\(name) is not repeatable")
                     }
                     if keepOrder {
-                        for (style, document) in StyleLibrary.documents(for: story, exact: true) {
+                        var exact = story; exact.isExact = true
+                        for (style, document) in StyleLibrary.documents(for: exact, exact: true) {
                             let used = Set(document.layers.filter { $0.kind == .photo }.compactMap(\.assetID))
                             #expect(used.isSuperset(of: photos.keys), "\(style.id) dropped a photo from an exact set")
                         }
-                        #expect(count > 20 || !StyleLibrary.documents(for: story, exact: true).isEmpty, "no look can hold \(count) photos exactly")
+                        #expect(count > 20 || !StyleLibrary.documents(for: exact, exact: true).isEmpty, "no look can hold \(count) photos exactly")
                     }
                 }
             }
