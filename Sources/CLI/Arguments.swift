@@ -93,7 +93,7 @@ enum Arguments {
       ak14 eval label <evalDir> --rater <name>
       ak14 eval import <evalDir> <labels.json>
       ak14 eval score <evalDir> [--stage split|selection|cover|layout|engine]
-      ak14 styles <folder> --out <dir> [--plan <runDir>] [--only id,id] [--scale 0.1-1] [--limit N] [--aspect 4:5|3:4] [--exact] [--no-judge] [--show N] [--seed N] [--cache DIR]
+      ak14 styles <folder> --out <dir> [--plan <runDir>] [--only id,id] [--scale 0.1-1] [--limit N] [--aspect 4:5|3:4] [--exact] [--no-judge] [--show N] [--include file,file] [--seed N] [--cache DIR]
       ak14 themes check <themes.json>
       ak14 taste review <runDir>… --source <folder> --out <dir> [--cache DIR]
       ak14 taste verdict <dir> <runID> <option> yes|almost|no [--stage before|after] [--tags a,b] [--note TEXT] [--rater NAME]

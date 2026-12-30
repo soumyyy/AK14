@@ -269,7 +269,7 @@ let first = document.layers(onSlide: 0)
             try FixtureFactory.writeScene(to: folder.appending(path: "saved-\(i).jpg"), scene: 40 + i, exif: exif)
         }
         try FixtureFactory.writePage(to: folder.appending(path: "form.jpg"), lines: ["Application form", "Full name", "Date of birth", "Permanent address", "Phone number", "Signature", "Office use only", "Reference 4471"])
-        func used(_ extra: [String]) async throws -> (Set<String>, String) {
+        func used(_ extra: [String], everyLook: Set<String> = []) async throws -> (Set<String>, String) {
             let out = temp.url.appending(path: "out\(extra.count)")
             _ = try await StylesCommand.run(StylesOptions.parse([folder.path, "--out", out.path, "--cache", temp.url.appending(path: "cache").path, "--scale", "0.1"] + extra, cwd: temp.url))
             let records = try await FolderIngester().ingest(folder: folder, options: IngestOptions(recursive: false, excludedDirectories: [])).photos
@@ -279,7 +279,9 @@ let first = document.layers(onSlide: 0)
             #expect((5...10).contains(looks.count), "\(looks.count) looks is not a short list")
             for dir in looks {
                 let document = try JSONCoding.decoder.decode(CanvasDocument.self, from: Data(contentsOf: dir.appending(path: "document.json")))
-                found.formUnion(document.layers.filter { $0.kind == .photo }.compactMap { $0.assetID.flatMap { names[$0] } })
+                let shown = Set(document.layers.filter { $0.kind == .photo && $0.mask != .cutout }.compactMap { $0.assetID.flatMap { names[$0] } })
+                #expect(shown.isSuperset(of: everyLook), "\(dir.lastPathComponent) left out \(everyLook.subtracting(shown))")
+                found.formUnion(shown)
                 words += document.layers.compactMap(\.string).joined(separator: " ") + " "
             }
             return (found, words)
@@ -287,9 +289,35 @@ let first = document.layers(onSlide: 0)
         let (chosen, words) = try await used([])
         #expect(!chosen.isEmpty && chosen.isSubset(of: own), "\(chosen.subtracting(own)) got in")
         #expect(!words.contains("20 May") && !words.contains("9:0"), "the day a picture was saved is not the day it was taken")
+        // One saved image and the form, tapped by hand among the rest: in every look, and the other saved images still out.
+        let tapped = try await used(["--include", "saved-2.jpg,form.jpg"], everyLook: ["saved-2.jpg", "form.jpg"])
+        #expect(tapped.0.isSubset(of: own.union(["saved-2.jpg", "form.jpg"])), "\(tapped.0)")
         // Someone who picks every photo by hand gets every photo.
         let (picked, _) = try await used(["--exact"])
         #expect(picked.count == 15, "only \(picked.count) of 15 hand-picked images were used")
+    }
+
+    /// "If I manually select then it should be included."
+    @Test func photosChosenByHandAreInEveryLook() {
+        let ids = (0..<60).map { AssetID(rawValue: String(format: "h%02d", $0)) }
+        // Every third one is a saved image, and all of them look the same to the machine.
+        let photos = ids.enumerated().map { i, id in
+            PhotoRecord(assetID: id, contentSHA256: id.rawValue, sourceRelativePaths: ["\(id.rawValue).jpg"], byteCount: 1, fileType: "public.jpeg", pixelWidth: i % 2 == 0 ? 3024 : 4032, pixelHeight: i % 2 == 0 ? 4032 : 3024, exifOrientation: 1,
+                        metadata: CaptureMetadata(cameraModel: i % 3 == 0 ? nil : "iPhone", localDateTime: String(format: "2026:05:29 %02d:%02d:00", 8 + i / 6, i % 6 * 10)))
+        }
+        let features = Dictionary(uniqueKeysWithValues: ids.map { ($0, PhotoFeatures(assetID: $0, analyzerVersion: "test")) })
+        for count in [1, 4, 12, 30, 60] {
+            var options = StoryEngine.Options(); options.aspect = .portrait4x5; options.required = Set(ids.prefix(count))
+            let made = StoryEngine(photos: photos, features: features, options: options) { $0 == $1 ? 0 : 0.2 }.make()
+            #expect(made.looks.count >= (count > 30 ? 1 : 3), "\(count) tapped: \(made.looks.count) looks")
+            for look in made.looks {
+                let shown = Set(look.document.layers.filter { $0.kind == .photo && $0.mask != .cutout }.compactMap(\.assetID))
+                #expect(options.required.isSubset(of: shown), "\(look.style.id) left out \(options.required.subtracting(shown).count) of \(count)")
+                if let next = StyleLibrary.remix(look.style, story: made.story, from: look.document, seeds: [11, 12, 13, 14]) {
+                    #expect(options.required.isSubset(of: Set(next.layers.filter { $0.kind == .photo }.compactMap(\.assetID))), "\(look.style.id) lost one in a remix")
+                }
+            }
+        }
     }
 
     /// "It is putting words like mid December, what kind of sentence is that."

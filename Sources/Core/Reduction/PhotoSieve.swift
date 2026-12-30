@@ -23,10 +23,10 @@ public enum PhotoSieve {
     static func isMostlyWords(_ f: PhotoFeatures) -> Bool { (f.textLines ?? 0) >= 6 || (f.textArea ?? 0) > 0.07 }
 
     /// The photos a carousel may be made from when the app does the choosing. Saved images only count when there is
-    /// little else, and pages of text never do, unless there is nothing but them.
-    public static func keep(_ photos: [PhotoRecord], features: [AssetID: PhotoFeatures]) -> [PhotoRecord] {
+    /// little else, and pages of text never do, unless there is nothing but them. A photo chosen by hand is always kept.
+    public static func keep(_ photos: [PhotoRecord], features: [AssetID: PhotoFeatures], required: Set<AssetID> = []) -> [PhotoRecord] {
         let pictures = photos.filter { isPicture($0, features[$0.assetID]) }, own = pictures.filter(isOwn)
-        if own.count >= max(6, pictures.count / 6) { return own }
-        return pictures.isEmpty ? photos : pictures
+        let kept = Set((own.count >= max(6, pictures.count / 6) ? own : pictures.isEmpty ? photos : pictures).map(\.assetID))
+        return photos.filter { kept.contains($0.assetID) || required.contains($0.assetID) }
     }
 }

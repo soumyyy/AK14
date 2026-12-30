@@ -146,6 +146,10 @@ public struct StyleStory: Sendable, Codable {
     public var keepOrder = false
     /// Every photo must appear.
     public var isExact = false
+    /// Photos somebody chose by hand among many. Every look has to show them.
+    public var required: Set<AssetID>?
+    /// What a layout may not leave out.
+    var needed: Set<AssetID> { isExact ? Set(photos.map(\.id)) : required ?? [] }
     /// Pairs that show the same scene, as "id|id" in order.
     public var alike: Set<String>?
     func areAlike(_ a: AssetID, _ b: AssetID) -> Bool { (alike ?? []).contains(a < b ? "\(a.rawValue)|\(b.rawValue)" : "\(b.rawValue)|\(a.rawValue)") }
@@ -170,7 +174,7 @@ public struct StyleStory: Sendable, Codable {
         var out = self
         while out.photos.count > count {
             let perDay = Dictionary(grouping: out.photos, by: \.day).mapValues(\.count)
-            let middle = out.photos.indices.dropFirst().dropLast()
+            let middle = out.photos.indices.dropFirst().dropLast().filter { !out.needed.contains(out.photos[$0].id) }
             guard let weakest = middle.min(by: { a, b in
                 func keep(_ i: Int) -> Double { out.photos[i].strength + (perDay[out.photos[i].day] == 1 ? 0.5 : 0) + (out.photos[i].kind == .detail ? 0.08 : 0) }
                 return keep(a) < keep(b)
@@ -193,6 +197,8 @@ public enum StyleStoryBuilder {
         public var limit = 26
         /// Use every ranked photo, in this order; nothing is chosen or left out.
         public var exact: [AssetID]?
+        /// Photos chosen by hand: always in, whatever kind of image they are and however good.
+        public var required: Set<AssetID> = []
         /// The order given is the order wanted.
         public var keepOrder = false
         /// A cover the planner already picked.
@@ -211,7 +217,7 @@ public enum StyleStoryBuilder {
         let records = Dictionary(request.photos.map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
         var request = request
         // Dates and places come from photos somebody took. A saved image only knows when it was saved.
-        let kept = request.exact == nil ? PhotoSieve.keep(request.photos, features: request.features) : request.photos
+        let kept = request.exact == nil ? PhotoSieve.keep(request.photos, features: request.features, required: request.required) : request.photos
         if request.exact == nil {
             let ids = Set(kept.map(\.assetID)), left = request.ranked.filter { ids.contains($0.assetID) }
             if !left.isEmpty { request.ranked = left; request.photos = kept }
@@ -245,6 +251,7 @@ public enum StyleStoryBuilder {
         story.keepOrder = request.keepOrder
         story.covers = covers
         story.isExact = request.exact != nil
+        story.required = request.required.intersection(chosen)
         if request.exact == nil {
             // Nothing that looks like a photo already shown, and only people: that is all the bench is for.
             for candidate in request.ranked where story.bench.count < 30 && !chosenSet.contains(candidate.assetID) {
@@ -297,8 +304,12 @@ public enum StyleStoryBuilder {
         if pool.count < 8 { pool = q.ranked.filter { allowed($0, q.features[$0.assetID], records[$0.assetID]) } }
         if pool.isEmpty { pool = q.ranked }
         let dated = Dictionary(grouping: pool) { records[$0.assetID]?.metadata.localDateTime.map { String($0.prefix(10)) } ?? "" }
-        var picked: [AssetID] = [], counts: [StylePhoto.Kind: Int] = [:], perDay: [String: Int] = [:]
-        var left = pool
+        var picked = records.keys.filter(q.required.contains).sorted(), counts: [StylePhoto.Kind: Int] = [:], perDay: [String: Int] = [:]
+        for id in picked {
+            counts[kind(q.features[id]), default: 0] += 1
+            perDay[records[id]?.metadata.localDateTime.map { String($0.prefix(10)) } ?? "", default: 0] += 1
+        }
+        var left = pool.filter { !q.required.contains($0.assetID) }
         // A nudge from the seed. Clear winners still win; near ties fall differently in each new edit.
         var rng = SeededRandom(seed: q.seed)
         let nudge = Dictionary(uniqueKeysWithValues: pool.map { ($0.assetID, rng.range(0, 0.07)) })

@@ -29,6 +29,9 @@ final class ImportReviewModel {
     var assets: [PHAsset] = []
     var selectedIDs: Set<String> = []
     var selectionOrder: [String] = []
+    /// Photos tapped one by one. The app may choose the rest, but these are always used.
+    private var tapped: Set<String> = []
+    private var handPicked: Set<AssetID> = []
     var exactSet = false
     var keepOrder = false
     var records: [PhotoRecord] = []
@@ -104,6 +107,7 @@ final class ImportReviewModel {
         assets = (0..<result.count).map { result.object(at: $0) }
         selectedIDs = Set(assets.map(\.localIdentifier))
         selectionOrder = assets.map(\.localIdentifier)
+        tapped = []; handPicked = []
         records = []
         events = []
         occasionFeatures = [:]
@@ -125,13 +129,18 @@ final class ImportReviewModel {
         assets = ordered
         selectedIDs = Set(ordered.map(\.localIdentifier))
         selectionOrder = ordered.map(\.localIdentifier)
+        tapped = selectedIDs
         exactSet = true
         keepOrder = true
     }
 
     func toggle(_ asset: PHAsset) {
-        if selectedIDs.contains(asset.localIdentifier) { selectedIDs.remove(asset.localIdentifier); selectionOrder.removeAll { $0 == asset.localIdentifier } }
-        else { selectedIDs.insert(asset.localIdentifier); selectionOrder.append(asset.localIdentifier) }
+        if selectedIDs.contains(asset.localIdentifier) { selectedIDs.remove(asset.localIdentifier); selectionOrder.removeAll { $0 == asset.localIdentifier }; tapped.remove(asset.localIdentifier) }
+        else { selectedIDs.insert(asset.localIdentifier); selectionOrder.append(asset.localIdentifier); tapped.insert(asset.localIdentifier) }
+    }
+    func select(all: Bool) {
+        selectionOrder = all ? assets.map(\.localIdentifier) : []
+        selectedIDs = Set(selectionOrder); tapped = []
     }
 
     func importSelection() async -> Bool {
@@ -168,6 +177,9 @@ final class ImportReviewModel {
             importedFolder = folder
             importDuration = (ContinuousClock().now - importStart).seconds
             records = result.photos.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
+            // Files are named by their place in the selection.
+            let chosenByHand = Set(chosen.indices.filter { tapped.contains(chosen[$0].localIdentifier) }.map { String(format: "photo-%04d", $0) })
+            handPicked = Set(records.filter { $0.sourceRelativePaths.contains { chosenByHand.contains(($0 as NSString).deletingPathExtension) } }.map(\.assetID))
             events = EventSegmenter.segment(result.photos)
             selectedEventIndex = events.max(by: { $0.photoCount < $1.photoCount })?.index
             eventChosenByPerson = false
@@ -268,7 +280,7 @@ final class ImportReviewModel {
                         : selectedEventIndex.flatMap { selected in events.first { $0.index == selected }.map { Set($0.assetIDs) } },
                      storyHint: brief,
                      eventSegments: events, occasionResult: occasionSplitResult,
-                     exactSet: exactSet, keepOrder: keepOrder) { [weak self] message in
+                     exactSet: exactSet, keepOrder: keepOrder, handPicked: handPicked) { [weak self] message in
                     Task { @MainActor in self?.progressMessage = message }
                 }
             options = generated
@@ -457,12 +469,10 @@ struct ImportReviewView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Menu {
                             Button("Select all") {
-                                model.selectedIDs = Set(model.assets.map(\.localIdentifier))
-                                model.selectionOrder = model.assets.map(\.localIdentifier)
+                                model.select(all: true)
                             }
                             Button("Select none") {
-                                model.selectedIDs = []
-                                model.selectionOrder = []
+                                model.select(all: false)
                             }
                         } label: {
                             Image(systemName: "checklist")

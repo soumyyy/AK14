@@ -674,5 +674,5 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] App and command line share `StoryEngine`; the old planner, composer and editing service are out of the app
 - [x] From Astra's review: Remix could drop a hand-picked photo or do nothing; an older theme file could replace a newer one; Photobooth repeated faces; moving a slide to the end lost its background; adjusted cut-outs showed old pixels; a failed config request stopped everything; a photo flagged as sensitive could return
 - [ ] On the iPhone: generate from a real roll and time it. Not checked: the new engine, text reading on every photo and Remix have only run on the Mac. Revisit at the next session with the phone free.
-- [ ] Owner: a photo a friend sent of the same trip is also left out unless picked by hand. Say if that is wrong.
+- [x] Owner: anything picked by hand is included. Photos tapped in "Find the best" are now in every look and survive Remix; "Pick my photos" and sharing already used everything.
 - [ ] Next (Astra): remember recent designs across runs; keep imported 17V28 files out of the shipped app (about 52 MB) while keeping the backup

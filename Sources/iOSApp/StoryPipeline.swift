@@ -30,7 +30,7 @@ struct StoryPipeline: Sendable {
              eventAssetIDs: Set<AssetID>? = nil, storyHint: String? = nil,
              eventSegments: [EventSegment]? = nil,
              occasionResult: OccasionSplitter.Result? = nil,
-             exactSet: Bool = false, keepOrder: Bool = false,
+             exactSet: Bool = false, keepOrder: Bool = false, handPicked: Set<AssetID> = [],
              progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> [StoryOption] {
         let clock = ContinuousClock()
         var timings: [StageTiming] = []
@@ -44,7 +44,7 @@ struct StoryPipeline: Sendable {
         let events = exactSet ? [] : (eventSegments ?? EventSegmenter.segment(ingest.photos))
         // Imports are named photo-0000, photo-0001, … in the order they were chosen.
         let photos = exactSet ? ingest.photos.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
-            : ingest.photos.filter { eventAssetIDs?.contains($0.assetID) ?? true }
+            : ingest.photos.filter { handPicked.contains($0.assetID) || eventAssetIDs?.contains($0.assetID) ?? true }
         guard !photos.isEmpty else { throw PipelineFailure.noPhotos }
         let photoByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.assetID, $0) })
         let support = try Self.applicationSupport()
@@ -74,7 +74,7 @@ struct StoryPipeline: Sendable {
         let index = FeaturePrintIndex(cacheRoot: cacheRoot, features: features)
         let runID = RunID.make(now: Date())
         var options = StoryEngine.Options()
-        options.exact = exactSet; options.keepOrder = keepOrder
+        options.exact = exactSet; options.keepOrder = keepOrder; options.required = handPicked
         options.seed = SeededRandom.seed(runID, "styles")
         // What this person kept and cut in earlier carousels leans the choice toward their taste.
         let taste = TasteProfile.load(Self.tasteProfileURL(support))
@@ -103,7 +103,7 @@ struct StoryPipeline: Sendable {
 
         // 4. Tell the story, lay it out in every look, and let the judge choose which to show.
         progress("Designing your carousels…")
-        let story = engine.story(), looks = engine.looks(for: story)
+        let (story, looks) = engine.make()
         guard !looks.isEmpty else { throw PipelineFailure.nothingFits(photos.count) }
         finish("styles")
 

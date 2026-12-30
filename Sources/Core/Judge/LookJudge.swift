@@ -197,7 +197,7 @@ extension StyleLibrary {
     /// them together: each pick makes the same opener, the same title and the same mood worth less to the next.
     public static func judged(for story: StyleStory, exact: Bool = false, tries: Int = 6, show: Int = offered) -> [Judged] {
         struct Version { let place: Int, style: CarouselStyle, document: CanvasDocument, verdict: LookJudge.Verdict, photo: AssetID?, title: String, cover: String }
-        let needed = Set(story.photos.map(\.id))
+        let needed = exact ? Set(story.photos.map(\.id)) : story.needed
         var left: [Version] = [], picked: [Judged] = []
         for (place, style) in ranked(for: story).enumerated() {
             for attempt in 0..<max(1, tries) {
@@ -205,7 +205,7 @@ extension StyleLibrary {
                 if attempt > 0 { version.seed = SeededRandom.seed(String(story.seed), style.id, String(attempt)) }
                 let document = style.compose(version)
                 guard document.slideCount > 0, !document.layers.isEmpty else { break }
-                if exact, !needed.isSubset(of: Set(document.layers.filter { $0.kind == .photo && $0.mask != .cutout }.compactMap(\.assetID))) { continue }
+                if !needed.isSubset(of: Set(document.layers.filter { $0.kind == .photo && $0.mask != .cutout }.compactMap(\.assetID))) { continue }
                 let face = front(document)
                 left.append(Version(place: place, style: style, document: document, verdict: LookJudge.judge(document, story: story), photo: face.photo, title: face.title, cover: face.shape))
             }
@@ -232,7 +232,7 @@ extension StyleLibrary {
     /// The same look laid out again so that it is plainly different from `current`, and no worse than it has to be.
     /// Nil when these photos leave nothing to change.
     public static func remix(_ style: CarouselStyle, story: StyleStory, from current: CanvasDocument, seeds: [UInt64]) -> CanvasDocument? {
-        let needed = Set(story.photos.map(\.id))
+        let needed = story.needed
         func photos(_ d: CanvasDocument) -> [AssetID] { d.layers.filter { $0.kind == .photo && $0.mask != .cutout }.compactMap(\.assetID) }
         func words(_ d: CanvasDocument) -> [String] { d.layers.compactMap(\.string) }
         let before = front(current)
@@ -241,7 +241,7 @@ extension StyleLibrary {
             var version = story
             version.seed = seed
             let next = style.compose(version)
-            guard next.slideCount > 0, !next.layers.isEmpty, !story.isExact || needed.isSubset(of: Set(photos(next))) else { continue }
+            guard next.slideCount > 0, !next.layers.isEmpty, needed.isSubset(of: Set(photos(next))) else { continue }
             let after = front(next)
             // What someone would notice: the opener, the colours, the cover's words and shape, then everything after it.
             var change = 0.0

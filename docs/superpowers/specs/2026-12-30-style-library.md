@@ -35,7 +35,7 @@ No reference artwork, names, text or layouts are used. All art is drawn in code.
 
 ## Which photos count
 
-`PhotoSieve` decides before anything else does. A camera writes its model or a place into every picture; an image saved from a chat or the web has neither, and its date is the day it was saved. When the app chooses, saved images are left out unless there is little else, and screenshots, forms and pages of text always are. Hand-picked photos are all used. Dates and places are only printed when a camera recorded them.
+`PhotoSieve` decides before anything else does. A camera writes its model or a place into every picture; an image saved from a chat or the web has neither, and its date is the day it was saved. When the app chooses, saved images are left out unless there is little else, and screenshots, forms and pages of text always are. Hand-picked photos are all used: every photo in "Pick my photos" or a share, and in "Find the best" each photo the person tapped, with the app choosing the rest. Dates and places are only printed when a camera recorded them.
 
 ## Rules every look keeps
 

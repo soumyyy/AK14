@@ -17,6 +17,8 @@ struct StylesOptions: Sendable, Equatable {
     var aspect = CarouselAspect.portrait4x5
     /// Use every photo in the folder, in file-name order.
     var exact = false
+    /// File names chosen by hand; the rest is up to the app.
+    var include: Set<String> = []
     /// A different number makes a different edit of the same photos.
     var seed: UInt64?
     /// Show every look once, unjudged.
@@ -54,6 +56,7 @@ struct StylesOptions: Sendable, Equatable {
             case "--seed":
                 guard let n = UInt64(value) else { throw ArgumentError.invalidValue(flag, value) }
                 options.seed = n
+            case "--include": options.include = Set(value.split(separator: ",").map(String.init))
             case "--show":
                 guard let n = Int(value), n >= 1 else { throw ArgumentError.invalidValue(flag, value) }
                 options.show = n
@@ -80,6 +83,7 @@ enum StylesCommand {
         let index = FeaturePrintIndex(cacheRoot: options.cache, features: features)
         var setup = StoryEngine.Options()
         setup.aspect = options.aspect; setup.exact = options.exact; setup.keepOrder = options.exact
+        setup.required = Set(ingest.photos.filter { !options.include.isDisjoint(with: $0.sourceRelativePaths) }.map(\.assetID))
         setup.limit = options.limit; setup.show = options.show
         setup.seed = SeededRandom.seed(ingest.photos.map(\.assetID.rawValue).sorted().joined(), options.seed.map(String.init) ?? "")
         var engine = StoryEngine(photos: ingest.photos.sorted { $0.sourceRelativePaths[0] < $1.sourceRelativePaths[0] }, features: features, options: setup, distance: index.distance)
@@ -101,9 +105,9 @@ enum StylesCommand {
                 cover = c1.slides.first?.photos.first?.assetID
             }
         }
-        let story = engine.story(cover: cover, preferred: preferred)
         let clock = ContinuousClock(), started = clock.now
-        let judged = options.raw || !options.only.isEmpty ? [] : engine.looks(for: story)
+        let made = engine.make(cover: cover, preferred: preferred), story = made.story
+        let judged = options.raw || !options.only.isEmpty ? [] : made.looks
         let looks = !options.only.isEmpty ? options.only.compactMap(StyleLibrary.style).map { ($0, $0.compose(story)) }
             : options.raw ? StyleLibrary.documents(for: story, exact: options.exact) : judged.map { ($0.style, $0.document) }
         if !judged.isEmpty {
