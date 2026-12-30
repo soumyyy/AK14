@@ -368,7 +368,7 @@ final class ImportReviewModel {
             options[index] = StoryOption(id: option.id, title: option.title, slides: slides,
                                          stylePackPin: option.stylePackPin, generationMode: option.generationMode,
                                          runDirectory: option.runDirectory, sourceFolder: option.sourceFolder,
-                                         modelAssistRequested: option.modelAssistRequested)
+                                         modelAssistRequested: option.modelAssistRequested, blurb: option.blurb)
             return slides
         } catch {
             state = .failed("Could not update this option: \(error.localizedDescription)")
@@ -1503,12 +1503,19 @@ private struct OptionsReviewStage: View {
 
     private var optionControls: some View {
         VStack(spacing: 0) {
-            Text("Choose an option")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+            if let option {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(option.title).font(.title3.weight(.semibold)).foregroundStyle(AK14Palette.ink)
+                    if let blurb = option.blurb {
+                        Text(blurb).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                    }
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("selectedStyle")
+            }
             optionPicker.padding(.bottom, 8)
             if showFallbackBanner { fallbackBanner }
         }
@@ -1560,50 +1567,50 @@ private struct OptionsReviewStage: View {
         }
     }
 
+    /// Every look as its own cover, made from these photos.
     private var optionPicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                ForEach(Array(model.options.enumerated()), id: \.element.id) { index, candidate in
-                    let selected = candidate.id == model.selectedOptionID
-                    let title = candidate.title.isEmpty ? "Option \(index + 1)" : candidate.title
-                    let editor = editorModels[candidate.runDirectory.path + "/" + candidate.id]
-                    let cover = editor?.previewURLs.first ?? candidate.slides.first
-                    let slideCount = editor?.document.slideCount ?? candidate.slides.count
-                    Button {
-                        if reduceMotion { model.selectOption(candidate) }
-                        else { withAnimation(.snappy(duration: 0.28)) { model.selectOption(candidate) } }
-                    } label: {
-                        HStack(spacing: 10) {
-                            OptionCoverThumbnail(url: cover)
-                                .frame(width: 24, height: 30)
-                                .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(title)
-                                    .font(.subheadline.weight(selected ? .semibold : .regular))
-                                    .foregroundStyle(AK14Palette.ink)
-                                    .lineLimit(1)
-                                Text("\(slideCount) slides")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(selected ? AK14Palette.surface : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(alignment: .bottom) {
-                            if selected { Capsule().fill(AK14Palette.accent).frame(height: 2).padding(.horizontal, 10) }
-                        }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(model.options.enumerated()), id: \.element.id) { index, candidate in
+                        optionCover(candidate, index: index).id(candidate.id)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(exportBusy || retryingGeneration)
-                    .accessibilityLabel("\(title), \(slideCount) slides")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 3)
             }
-            .padding(.horizontal, 20)
+            .scrollIndicators(.hidden)
+            .onChange(of: model.selectedOptionID) { _, id in
+                guard let id else { return }
+                if reduceMotion { proxy.scrollTo(id, anchor: .center) }
+                else { withAnimation(.snappy(duration: 0.28)) { proxy.scrollTo(id, anchor: .center) } }
+            }
         }
-        .scrollIndicators(.hidden)
+    }
+
+    private func optionCover(_ candidate: StoryOption, index: Int) -> some View {
+        let selected = candidate.id == model.selectedOptionID
+        let title = candidate.title.isEmpty ? "Option \(index + 1)" : candidate.title
+        let editor = editorModels[candidate.runDirectory.path + "/" + candidate.id]
+        let slideCount = editor?.document.slideCount ?? candidate.slides.count
+        return Button {
+            if reduceMotion { model.selectOption(candidate) }
+            else { withAnimation(.snappy(duration: 0.28)) { model.selectOption(candidate) } }
+        } label: {
+            OptionCoverThumbnail(url: editor?.previewURLs.first ?? candidate.slides.first)
+                .frame(width: 56, height: 70)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .padding(2.5)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                        .strokeBorder(selected ? AK14Palette.accent : .clear, lineWidth: 2)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(exportBusy || retryingGeneration)
+        .accessibilityLabel("\(title), \(slideCount) slides")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func share() async {

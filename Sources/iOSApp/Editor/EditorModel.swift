@@ -28,12 +28,16 @@ final class EditorModel {
     private let openedFromSavedDocument: Bool
     private let baselineDocument: CanvasDocument
     private var pendingPreviewSlides: Set<Int> = []
+    /// On-device analysis from the run, for lifting people out of photos and keeping faces in a crop.
+    let features: [AssetID: PhotoFeatures]
 
     init(option: StoryOption, records: [PhotoRecord]) throws {
         self.option = option
         photos = Dictionary(uniqueKeysWithValues: records.map { ($0.assetID, $0) })
         recorder = InteractionRecorder(runDirectory: option.runDirectory)
         let store = RunStore.open(option.runDirectory)
+        let analysed = (try? store.read([PhotoFeatures].self, from: "cache/features.json")) ?? []
+        features = Dictionary(analysed.map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
         let savedPath = "documents/\(option.id).json"
         let saved = try? store.read(CanvasDocument.self, from: savedPath)
         openedFromSavedDocument = saved != nil
@@ -63,6 +67,27 @@ final class EditorModel {
                 requestPreview(slides: differing, prioritySlide: visibleSlide)
             }
         }
+        // Looks arrive as half-size drafts; opening one draws it properly, starting with the slide on screen.
+        if document.isSingleStrip { requestPreview(slides: Set(0..<document.slideCount), prioritySlide: visibleSlide) }
+    }
+
+    /// Fragments of a photo split across slides must stay put; whole objects may go anywhere.
+    var seamsAreFixed: Bool { document.seamless && !document.isSingleStrip }
+
+    /// People who can be lifted out of the user's photos, best first.
+    var liftablePhotos: [PhotoRecord] {
+        photos.values.filter { StickerLibrary.canLift($0, features: features[$0.assetID]) }
+            .sorted { (features[$0.assetID]?.aestheticScore ?? 0, $0.assetID.rawValue) > (features[$1.assetID]?.aestheticScore ?? 0, $1.assetID.rawValue) }
+    }
+    func addSticker(_ name: String) {
+        let layer = StickerLibrary.layer(name, id: UUID().uuidString, slide: visibleSlide, in: document)
+        change("layer_added", layerID: layer.id) { $0.layers.append(layer) }
+        selectedLayerID = layer.id
+    }
+    func addCutout(_ photo: PhotoRecord) {
+        guard let layer = StickerLibrary.layer(lifting: photo, features: features[photo.assetID], id: UUID().uuidString, slide: visibleSlide, in: document) else { return }
+        change("layer_added", layerID: layer.id) { $0.layers.append(layer) }
+        selectedLayerID = layer.id
     }
 
     var canUndo: Bool { !undoStack.isEmpty }
@@ -81,7 +106,13 @@ final class EditorModel {
     func selectLayer(at x: Double, y: Double, on slide: Int) -> String? {
         let count = Double(max(1, document.slideCount))
         return document.layers(onSlide: slide).reversed().first { layer in
+            guard !layer.locked else { return false }
             let localX = layer.frame.x * count - Double(slide)
+            if layer.mask == .cutout {
+                // A cut-out's frame is mostly clear at the sides; only the middle of it is the person.
+                let width = layer.frame.width * count
+                return x >= localX + width * 0.22 && x <= localX + width * 0.78 && y >= layer.frame.y && y <= layer.frame.y + layer.frame.height
+            }
             return x >= localX && x <= localX + layer.frame.width * count && y >= layer.frame.y && y <= layer.frame.y + layer.frame.height
         }?.id
     }
@@ -135,13 +166,13 @@ final class EditorModel {
     }
 
     func replacePhoto(layerID: String, with photo: PhotoRecord) {
-        guard !document.seamless else { return }
+        guard !seamsAreFixed else { return }
         guard let layer = document.layers.first(where: { $0.id == layerID }), layer.kind == .photo else { return }
         let slideCount = Double(max(1, document.slideCount))
         let slotAspect = Double(document.aspect.exportWidth) / Double(document.aspect.exportHeight)
             * layer.frame.width * slideCount / max(layer.frame.height, 0.0001)
         let imageAspect = Double(photo.pixelWidth) / Double(max(1, photo.pixelHeight))
-        let crop = CropPlanner.cover(imageAspect: imageAspect, boxAspect: slotAspect, features: nil)
+        let crop = CropPlanner.cover(imageAspect: imageAspect, boxAspect: slotAspect, features: features[photo.assetID])
         change("photo_replaced", layerID: layerID) { doc in
             guard let index = doc.layers.firstIndex(where: { $0.id == layerID }) else { return }
             doc.layers[index].assetID = photo.assetID
@@ -154,7 +185,7 @@ final class EditorModel {
         change("layer_moved", layerID: id) { doc in
             guard let i = doc.layers.firstIndex(where: { $0.id == id }), !doc.layers[i].locked else { return }
             let f = doc.layers[i].frame
-            if doc.seamless && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
+            if self.seamsAreFixed && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
             let scale = Double(max(1, doc.slideCount))
             let deltaX = dx / scale
             let minX = doc.seamless ? -f.width + 0.02 : Double(doc.layers[i].slideHint ?? self.visibleSlide) / scale
@@ -166,25 +197,25 @@ final class EditorModel {
     func resize(_ id: String, scale: Double) {
         change("layer_resized", layerID: id) { doc in
             guard let i = doc.layers.firstIndex(where: { $0.id == id }) else { return }
-            if doc.seamless && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
+            if self.seamsAreFixed && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
             let f = doc.layers[i].frame
             let s = min(2.0, max(0.5, scale))
             let count = Double(max(1, doc.slideCount))
-            doc.layers[i].frame = UnitRect(x: f.x, y: f.y, width: min(0.9 / count, f.width * s), height: min(0.9, f.height * s))
+            doc.layers[i].frame = UnitRect(x: f.x, y: f.y, width: min(max(0.9 / count, f.width), f.width * s), height: min(max(0.9, f.height), f.height * s))
         }
     }
 
     func rotate(_ id: String, degrees: Double = 5) {
         change("layer_rotated", layerID: id) { doc in
             guard let i = doc.layers.firstIndex(where: { $0.id == id }) else { return }
-            if doc.seamless && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
+            if self.seamsAreFixed && self.layerCrossesSeam(doc.layers[i], slideCount: doc.slideCount) { return }
             doc.layers[i].rotation += degrees
         }
     }
 
     func applyCrop(_ id: String, inset: Double) {
         change("photo_cropped", layerID: id) { doc in
-            guard !doc.seamless, let i = doc.layers.firstIndex(where: { $0.id == id }), doc.layers[i].kind == .photo else { return }
+            guard !self.seamsAreFixed, let i = doc.layers.firstIndex(where: { $0.id == id }), doc.layers[i].kind == .photo else { return }
             let crop = doc.layers[i].crop ?? UnitRect(x: 0, y: 0, width: 1, height: 1)
             let amount = min(0.15, max(0, inset))
             let width = max(0.65, crop.width - amount * 2), height = max(0.65, crop.height - amount * 2)
@@ -217,7 +248,7 @@ final class EditorModel {
     }
 
     var canEditSlidesSafely: Bool { !document.seamless && !hasSeamCrossingLayers }
-    var selectedPhotoEditingSafe: Bool { selectedLayer?.kind == .photo && !document.seamless }
+    var selectedPhotoEditingSafe: Bool { selectedLayer?.kind == .photo && !seamsAreFixed }
 
     private func layerCrossesSeam(_ layer: DocumentLayer, slideCount: Int) -> Bool {
         guard slideCount > 1 else { return false }
@@ -358,6 +389,10 @@ final class EditorModel {
     }
 
     private func affectedSlides(old: CanvasDocument, new: CanvasDocument, layerID: String?, structural: Bool) -> Set<Int> {
+        if old.slideCount == new.slideCount, old.isSingleStrip, new.isSingleStrip {
+            // One object can touch two slides, rarely more; redraw only the slides whose layers changed.
+            return Set((0..<new.slideCount).filter { slideFingerprint(old, slide: $0) != slideFingerprint(new, slide: $0) })
+        }
         if structural || new.seamless || old.seamless || old.slideCount != new.slideCount {
             return Set(0..<new.slideCount)
         }

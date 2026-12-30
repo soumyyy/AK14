@@ -16,6 +16,8 @@ struct StoryOption: Identifiable, Sendable {
     /// configured). Combined with `generationMode == .photosOnly`, this means the AI produced nothing
     /// usable — the fallback banner shows only in that case, not when the owner simply left AI off.
     var modelAssistRequested: Bool = false
+    /// One line on the look, for options made by the style library.
+    var blurb: String?
 
     enum GenerationMode: String, Codable, Sendable { case photosOnly, modelDirected }
 }
@@ -118,6 +120,10 @@ struct StoryPipeline: Sendable {
         var presentationOrder: [String]
         var visualDistances: [AssetPair: Double] = [:]
         let generationMode: StoryOption.GenerationMode
+        // What the styles draw on: the model's scores and cover when there are any, the on-device ranking otherwise.
+        var styleRanking = reduction.ranked
+        var stylePreferred: Set<AssetID> = []
+        var styleCover: AssetID?
         var providerCalls: [ProviderCallRecord] = occasionResult.map { [$0.call] } ?? []
 
         let designedLibrary: DesignedSetLibrary?
@@ -207,6 +213,9 @@ struct StoryPipeline: Sendable {
             reduction.funnel.shortlisted = candidateIDs.count
             reduction.funnel.triaged = output.triage.count
             reduction.funnel.planningPool = output.pool.count
+            styleRanking = adjusted.isEmpty ? reduction.ranked : adjusted
+            stylePreferred = Set(output.pool)
+            styleCover = output.plans.first { !$0.isBaseline }?.slides.first?.photos.first?.assetID
             plans = output.plans
             presentationOrder = output.presentationOrder.isEmpty ? output.plans.map(\.id) : output.presentationOrder
             warnings = output.warnings
@@ -260,6 +269,31 @@ struct StoryPipeline: Sendable {
         }
 
         stageStart = clock.now
+        progress("Laying out your styles…")
+        var request = StyleStoryBuilder.Request(photos: photos, features: features, ranked: styleRanking,
+                                                aspect: aspect == .square ? .portrait4x5 : aspect)
+        request.preferred = stylePreferred
+        request.cover = styleCover
+        request.keepOrder = exactSet && keepOrder
+        request.seed = SeededRandom.seed(runID, "styles")
+        if exactSet { request.exact = photos.map(\.assetID) }
+        let story = StyleStoryBuilder.build(request, distance: index.distance)
+        let looks = StyleLibrary.documents(for: story, exact: exactSet)
+        var styleSlides: [String: [URL]] = [:]
+        for (offset, look) in looks.enumerated() {
+            try Task.checkCancellation()
+            progress("Rendering \(look.style.name) · \(offset + 1) of \(looks.count)")
+            let id = look.document.id
+            // Half-size from display copies: quick enough to browse every look. The editor sharpens the one that is
+            // opened, and export always draws from the originals.
+            styleSlides[id] = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
+                                                          directory: runRoot.appending(path: "slides/\(id)", directoryHint: .isDirectory))
+            try store.write(look.document, to: "documents/\(id).json")
+            try store.write(look.document, to: "documents/originals/\(id).json")
+        }
+        timings.append(StageTiming(stage: "styles", seconds: (clock.now - stageStart).seconds))
+
+        stageStart = clock.now
         var byID: [String: [URL]] = [:]
         var coverWords: [String: String] = [:]
         for (optionIndex, plan) in plans.enumerated() {
@@ -289,12 +323,19 @@ struct StoryPipeline: Sendable {
             progress("Rendered option \(optionIndex + 1) of \(plans.count)")
         }
         let attemptedModelAssist = modelAssist && responsesClient != nil
-        let options = presentationOrder.compactMap { id -> StoryOption? in
+        let styled = looks.compactMap { look -> StoryOption? in
+            guard let slides = styleSlides[look.document.id], !slides.isEmpty else { return nil }
+            return StoryOption(id: look.document.id, title: look.style.name, slides: slides, stylePackPin: stylePackPin,
+                               generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
+                               modelAssistRequested: attemptedModelAssist, blurb: look.style.blurb)
+        }
+        let plain = presentationOrder.filter { byID[$0]?.isEmpty == false && coverWords[$0] == nil }
+        let options = styled + presentationOrder.compactMap { id -> StoryOption? in
             guard let slides = byID[id], !slides.isEmpty else { return nil }
-            return StoryOption(id: id, title: coverWords[id] ?? "Option \((presentationOrder.firstIndex(of: id) ?? 0) + 1)",
+            return StoryOption(id: id, title: coverWords[id] ?? "Just photos \((plain.firstIndex(of: id) ?? 0) + 1)",
                                slides: slides, stylePackPin: stylePackPin,
                                generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
-                               modelAssistRequested: attemptedModelAssist)
+                               modelAssistRequested: attemptedModelAssist, blurb: "The photos on their own, one after another.")
         }
         guard !options.isEmpty else { throw PipelineFailure.renderFailed(warnings.joined(separator: "; ")) }
         try Task.checkCancellation()
@@ -317,10 +358,27 @@ struct StoryPipeline: Sendable {
         let finalRoot = runsRoot.appending(path: runID, directoryHint: .isDirectory)
         try FileManager.default.moveItem(at: stagingRoot, to: finalRoot)
         let promotedOptions = options.map { option in
-            StoryOption(id: option.id, title: option.title, slides: option.slides.map { finalRoot.appending(path: $0.path.replacingOccurrences(of: stagingRoot.path + "/", with: "")) }, stylePackPin: option.stylePackPin, generationMode: option.generationMode, runDirectory: finalRoot, sourceFolder: option.sourceFolder, modelAssistRequested: option.modelAssistRequested)
+            StoryOption(id: option.id, title: option.title, slides: option.slides.map { finalRoot.appending(path: $0.path.replacingOccurrences(of: stagingRoot.path + "/", with: "")) }, stylePackPin: option.stylePackPin, generationMode: option.generationMode, runDirectory: finalRoot, sourceFolder: option.sourceFolder, modelAssistRequested: option.modelAssistRequested, blurb: option.blurb)
         }
         completedRun = true
         return promotedOptions
+    }
+
+    private static func renderDrafts(_ document: CanvasDocument, photos: [AssetID: PhotoRecord], folder: URL, thumbnailer: Thumbnailer,
+                                     directory: URL) async throws -> [URL] {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let drawn = await Array(0..<document.slideCount).asyncMap(limit: 3) { slide -> Result<URL, Error> in
+            Result {
+                let image = try DocumentRenderer().previewSlide(document, slide: slide, scale: 0.5, photos: photos) { photo in
+                    let original = folder.appending(path: photo.sourceRelativePaths[0])
+                    return (try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: original, tier: .display)) ?? original
+                }
+                let url = directory.appending(path: String(format: "slide-%02d.jpg", slide + 1))
+                try DocumentRenderer.writeJPEG(image, to: url)
+                return url
+            }
+        }
+        return try drawn.map { try $0.get() }
     }
 
     static func deleteRun(for option: StoryOption) throws {

@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import ImageIO
+import Render
 import SwiftUI
 import UIKit
 
@@ -22,6 +23,7 @@ struct CanvasEditorView: View {
     // Carry the layer identity with the presentation. Separate Boolean/ID state can
     // present stale sheet content after an option's view is recreated.
     @State private var textSheet: TextSheet?
+    @State private var showStickerSheet = false
 
     private struct TextSheet: Identifiable {
         let layerID: String?
@@ -121,6 +123,7 @@ struct CanvasEditorView: View {
         .sensoryFeedback(.selection, trigger: model.visibleSlide)
         .toolbar { editorToolbar }
         .sheet(isPresented: $showReplaceSheet) { replaceSheet }
+        .sheet(isPresented: $showStickerSheet) { StickerSheet(model: model) }
         .sheet(isPresented: $showAdjustSheet, onDismiss: finishAdjustments) { adjustSheet }
         .sheet(item: $textSheet) { presentation in textEntrySheet(layerID: presentation.layerID) }
         .alert("Design", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
@@ -223,7 +226,7 @@ struct CanvasEditorView: View {
     private func commitTransform() {
         guard let preview = transformPreview,
               let current = model.document.layers.first(where: { $0.id == preview.layerID }),
-              !(model.document.seamless && crossesSeam(current.frame)),
+              !(model.seamsAreFixed && crossesSeam(current.frame)),
               current.frame != preview.frame || abs(current.rotation - preview.rotation) > 0.0001 else {
             transformPreview = nil
             return
@@ -240,7 +243,7 @@ struct CanvasEditorView: View {
     }
 
     private func beginCrop(for layer: DocumentLayer) {
-        guard layer.kind == .photo, !model.document.seamless else { return }
+        guard layer.kind == .photo, !model.seamsAreFixed else { return }
         adjustDraft = nil
         adjustDragging = false
         let crop = layer.crop ?? UnitRect(x: 0, y: 0, width: 1, height: 1)
@@ -253,7 +256,7 @@ struct CanvasEditorView: View {
         if session.crop != session.originalCrop {
             let crop = session.crop
             model.change("photo_cropped", layerID: session.layerID) { document in
-                guard !document.seamless,
+                guard !(document.seamless && !document.isSingleStrip),
                       let index = document.layers.firstIndex(where: { $0.id == session.layerID }),
                       document.layers[index].kind == .photo else { return }
                 document.layers[index].crop = crop
@@ -306,7 +309,7 @@ struct CanvasEditorView: View {
         .position(x: frame.midX * size.width, y: frame.midY * size.height)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(layer.kind == .photo ? "Selected photo" : "Selected text")
+        .accessibilityLabel(layer.kind == .photo ? "Selected photo" : layer.kind == .text ? "Selected text" : "Selected sticker")
         .accessibilityHint("Drag to move. Pinch to resize. Use a two-finger twist to rotate. Double-tap a photo to crop.")
         .accessibilityAction(named: "Move left") { model.move(layer.id, dx: -0.025, dy: 0) }
         .accessibilityAction(named: "Move right") { model.move(layer.id, dx: 0.025, dy: 0) }
@@ -387,9 +390,12 @@ struct CanvasEditorView: View {
                     }
                     toolButton("Delete", systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 } else {
-                    toolButton("Edit", systemImage: "pencil") {
-                        textDrafts[layer.id] = layer.string ?? ""
-                        textSheet = TextSheet(layerID: layer.id)
+                    // Stickers without words have nothing to edit.
+                    if layer.kind == .text || layer.string?.isEmpty == false {
+                        toolButton("Edit", systemImage: "pencil") {
+                            textDrafts[layer.id] = Self.editable(layer)
+                            textSheet = TextSheet(layerID: layer.id)
+                        }
                     }
                     toolButton("Delete", systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 }
@@ -402,6 +408,7 @@ struct CanvasEditorView: View {
                     newText = ""
                     textSheet = TextSheet(layerID: nil)
                 }
+                toolButton("Sticker", systemImage: "face.smiling") { showStickerSheet = true }
                 toolButton("Adjust photos", systemImage: "slider.horizontal.3") {
                     if let photo = model.document.layers(onSlide: model.visibleSlide).first(where: { $0.kind == .photo }) {
                         toggleAdjust(for: photo)
@@ -502,7 +509,7 @@ struct CanvasEditorView: View {
             VStack(spacing: 12) {
                 if let layerID, let layer = model.document.layers.first(where: { $0.id == layerID }) {
                     TextField("Edit text", text: Binding(
-                        get: { textDrafts[layerID] ?? layer.string ?? "" },
+                        get: { textDrafts[layerID] ?? Self.editable(layer) },
                         set: { textDrafts[layerID] = $0 }
                     ), axis: .vertical)
                     .lineLimit(2...6)
@@ -526,8 +533,10 @@ struct CanvasEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(layerID == nil ? "Add text" : "Apply") {
                         if let layerID {
-                            let currentText = model.document.layers.first(where: { $0.id == layerID })?.string ?? ""
-                            model.replaceText(layerID: layerID, with: textDrafts[layerID] ?? currentText)
+                            if let layer = model.document.layers.first(where: { $0.id == layerID }) {
+                                let words = textDrafts[layerID] ?? Self.editable(layer)
+                                model.replaceText(layerID: layerID, with: layer.kind == .sticker ? words.replacingOccurrences(of: "\n", with: "|") : words)
+                            }
                             textDrafts[layerID] = nil
                         } else {
                             let value = newText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -663,7 +672,7 @@ struct CanvasEditorView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.document.seamless || model.isExporting)
+                    .disabled(model.seamsAreFixed || model.isExporting)
                     .accessibilityLabel("Replace photo with \(photo.sourceRelativePaths.first ?? photo.assetID.rawValue)")
                     .accessibilityValue(selected ? "Current photo" : "")
                 }
@@ -686,6 +695,12 @@ struct CanvasEditorView: View {
             let a = gap($0.element), b = gap($1.element)
             return a == b ? $0.offset < $1.offset : a < b
         }.map(\.element)
+    }
+
+    /// Stickers keep their lines apart with "|"; people type them on separate lines.
+    private static func editable(_ layer: DocumentLayer) -> String {
+        let words = layer.string ?? ""
+        return layer.kind == .sticker ? words.replacingOccurrences(of: "|", with: "\n") : words
     }
 
     private func crossesSeam(_ frame: UnitRect) -> Bool {
@@ -939,6 +954,53 @@ enum EditorThumbnailLoader {
             }
         }
         return UIImage(contentsOfFile: path)?.cgImage
+    }
+}
+
+/// People from the user's own photos first, then the drawn ones.
+private struct StickerSheet: View {
+    let model: EditorModel
+    @Environment(\.dismiss) private var dismiss
+    private let columns = [GridItem(.adaptive(minimum: 76), spacing: 14)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    let people = Array(model.liftablePhotos.prefix(24))
+                    if !people.isEmpty {
+                        Text("Cut out from your photos").font(.headline)
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(people, id: \.assetID) { photo in
+                                Button { model.addCutout(photo); dismiss() } label: {
+                                    PhotoThumbnail(sourceURL: model.option.sourceFolder.appending(path: photo.sourceRelativePaths[0]), selected: false)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Add a cut-out from this photo")
+                            }
+                        }
+                    }
+                    Text("Stickers").font(.headline)
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(StickerLibrary.drawn, id: \.self) { name in
+                            Button { model.addSticker(name); dismiss() } label: {
+                                if let image = StyleArt.thumbnail(name, side: 180) {
+                                    Image(uiImage: UIImage(cgImage: image)).resizable().scaledToFit().frame(width: 72, height: 72)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Add \(name.replacingOccurrences(of: "-", with: " ")) sticker")
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("Add a sticker")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .preferredColorScheme(.dark)
     }
 }
 
