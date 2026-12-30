@@ -654,7 +654,8 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] Merged Camera Roll, Ticket Stub, Sunday Paper and Riso (Neon)
 - [x] Mood on every look; mood filter in the app; rough drafts from existing thumbnails
 - [x] Serve `themes.json` from the Worker so looks ship without a release (deployed 2026-12-30 with the owner's go-ahead; `npm run publish-themes`)
-- [ ] The Worker's schema allowlist lacks `edit`, so the editor's-cut stage added on 2026-12-10 is refused for app runs that use the model. Needs owner go-ahead: it adds one paid call per run.
+- [x] The Worker refused the `edit` and `strongest` steps, so app runs with the model never got the editor's cut (since 2026-12-10). Allowed and deployed with the owner's go-ahead; a test now compares the app's steps with the Worker's list.
+- [x] PageSearch rebuilt every page's slots on each use, over half its time. 0.83 s to 0.37 s in debug; the timing guard passes again.
 - [ ] On the iPhone: check the mood filter and time the draft stage for 28 looks
 
 ## Say it once, never the same twice (2026-12-30, owner feedback from the phone)
@@ -663,4 +664,4 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] Looks made together open on different photos with different words; colourways, covers and rhythm vary by edit
 - [x] Remix button: lays a look out again; undo brings the last one back
 - [x] The app lays photos out only on AK14's own pages. The 17V28 layouts and frames are still in the package but the app no longer uses them.
-- [ ] Delete the 17V28 layouts and frames from the package? Needs the owner's word: older runs and about 20 tests use them.
+- [x] Owner: keep the 17V28 layouts and frames as a backup. The app does not use them.

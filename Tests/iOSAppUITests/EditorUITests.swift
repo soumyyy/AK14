@@ -138,6 +138,24 @@ final class EditorUITests: XCTestCase {
         attachScreenshot(of: app, named: "sticker-added")
     }
 
+    /// Remix gives a different post, and undo brings the first one back. Nothing is saved to Photos.
+    @MainActor
+    func testRemixAndUndo() throws {
+        let app = openOptionsEditor()
+        let drawing = app.descendants(matching: .any)["Updating preview"]
+        XCTAssertTrue(drawing.waitForNonExistence(timeout: 60))
+        attachScreenshot(of: app, named: "remix-before")
+        for round in 1...3 {
+            app.buttons["Remix"].tap()
+            XCTAssertTrue(drawing.waitForNonExistence(timeout: 60))
+            attachScreenshot(of: app, named: "remix-\(round)")
+        }
+        for _ in 1...3 { app.buttons["Undo edit"].tap() }
+        XCTAssertTrue(drawing.waitForNonExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["Undo edit"].isEnabled)
+        attachScreenshot(of: app, named: "remix-undone")
+    }
+
     @MainActor
     private func openOptionsEditor() -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

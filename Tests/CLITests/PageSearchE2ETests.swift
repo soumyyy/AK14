@@ -61,9 +61,11 @@ import Testing
         let pool = portraits(40) + landscapes(20)
         let ctx = try context(pool: pool, pages: familyA + familyB)
         let d = direction(momentsOf: stride(from: 0, to: 60, by: 6).map { i in pool[i..<min(i + 6, 60)].map(\.assetID.rawValue) }, cover: ["p0"], title: "t")
-        let clock = ContinuousClock()
-        var result: PageSearch.Result?
-        let elapsed = clock.measure { result = PageSearch.search(d, id: "c1", family: "A", pages: familyA + familyB, context: ctx, seed: 1) }
+        // Processor time on this thread: the suite runs in parallel, and a wall clock counts the other tests too.
+        func worked() -> Duration { .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID))) }
+        let started = worked()
+        let result: PageSearch.Result? = PageSearch.search(d, id: "c1", family: "A", pages: familyA + familyB, context: ctx, seed: 1)
+        let elapsed = worked() - started
         print("60-photo PageSearch elapsed: \(elapsed)")
         #expect(elapsed < .seconds(0.8), "search took \(elapsed)")
         let plan = try #require(result).plan

@@ -350,12 +350,21 @@ final class EditorModel {
         previewURLs = alignedPipelineSlides(for: document.slideCount)
     }
 
+    /// Undoing a remix or a removed slide can change how many slides there are.
+    private func fitPages(to old: CanvasDocument) {
+        guard old.slideCount != document.slideCount else { return }
+        visibleSlide = min(visibleSlide, max(0, document.slideCount - 1))
+        selectedLayerID = nil
+        previewURLs = alignedPipelineSlides(for: document.slideCount)
+    }
+
     func undo() {
         guard !isExporting, let previous = undoStack.popLast() else { return }
         redoStack.append(document)
         let current = document
         document = previous
         revision += 1
+        fitPages(to: current)
         scheduleSave()
         requestPreview(slides: affectedSlides(old: current, new: document, layerID: nil, structural: true), prioritySlide: visibleSlide)
     }
@@ -365,6 +374,7 @@ final class EditorModel {
         let current = document
         document = next
         revision += 1
+        fitPages(to: current)
         scheduleSave()
         requestPreview(slides: affectedSlides(old: current, new: document, layerID: nil, structural: true), prioritySlide: visibleSlide)
     }

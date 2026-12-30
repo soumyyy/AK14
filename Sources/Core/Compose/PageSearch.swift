@@ -515,12 +515,14 @@ public enum PageSearch {
                         result.score -= PageScore.sameFeel * Double(run)
                         result.beforePrevious = result.previous; result.previous = id
                     }
+                    // Unpacking a page's slots on every use took over half of the whole search.
+                    let pageSlots = slots[page.id] ?? page.expandedSlots
                     // Two split photos back to back are four slides of one rhythm.
-                    let splits = fit.placed.filter { page.expandedSlots[$0.slotIndex].frame.width > 1.01 }
-                    if state.endsSplit, let first = fit.placed.min(by: { page.expandedSlots[$0.slotIndex].frame.x < page.expandedSlots[$1.slotIndex].frame.x }),
+                    let splits = fit.placed.filter { pageSlots[$0.slotIndex].frame.width > 1.01 }
+                    if state.endsSplit, let first = fit.placed.min(by: { pageSlots[$0.slotIndex].frame.x < pageSlots[$1.slotIndex].frame.x }),
                        splits.contains(where: { $0.slotIndex == first.slotIndex }) { result.score -= PageScore.sameFeel }
-                    if let last = fit.placed.max(by: { page.expandedSlots[$0.slotIndex].frame.x < page.expandedSlots[$1.slotIndex].frame.x }) {
-                        result.endsSplit = page.expandedSlots[last.slotIndex].frame.width > 1.01
+                    if let last = fit.placed.max(by: { pageSlots[$0.slotIndex].frame.x < pageSlots[$1.slotIndex].frame.x }) {
+                        result.endsSplit = pageSlots[last.slotIndex].frame.width > 1.01
                     }
                     charge(&result, needed: max(0, stillNeeded - ids.count))
                     result.score += page.familyID == "layouts" ? PageScore.gridPage : PageScore.authoredPage
@@ -540,26 +542,26 @@ public enum PageSearch {
                         return a == b ? $0 < $1 : a > b
                     }).first,
                        let placement = fit.placed.first(where: { $0.assetID == lead }) {
-                        let areas = page.expandedSlots.map { $0.frame.width * $0.frame.height }
+                        let areas = pageSlots.map { $0.frame.width * $0.frame.height }
                         let largest = areas.max() ?? 0
                         let leadArea = areas.indices.contains(placement.slotIndex) ? areas[placement.slotIndex] : 0
                         result.score -= 2.0 * max(0, largest - leadArea)
                     }
                     // A photo bridged across the seam occupies both slides it spans.
                     let occupied = Set(fit.placed.flatMap { item -> [Int] in
-                        let frame = page.expandedSlots[item.slotIndex].frame
+                        let frame = pageSlots[item.slotIndex].frame
                         return Array(Int(floor(frame.x))..<max(Int(floor(frame.x)) + 1, Int(ceil(frame.x + frame.width - 1e-6))))
                     })
                     result.score -= PageScore.blankRunMember * Double(page.slideCount - occupied.count)
                     result.score -= PageScore.bridgedDetail * Double(fit.placed.filter { item in
-                        page.expandedSlots[item.slotIndex].frame.width > 1.01 && Self.isDetail(item.assetID, context: context)
+                        pageSlots[item.slotIndex].frame.width > 1.01 && Self.isDetail(item.assetID, context: context)
                     }.count)
                     result.score -= PageScore.seamThroughPerson * Double(fit.placed.filter { item in
-                        Self.seamCutsPerson(frame: page.expandedSlots[item.slotIndex].frame, crop: item.crop,
+                        Self.seamCutsPerson(frame: pageSlots[item.slotIndex].frame, crop: item.crop,
                                             features: context.features[item.assetID])
                             // A group is one picture of people: split, it reads as two halves
                             // (owner marked the split beach group's second slide off, 2026-11-14).
-                            || (page.expandedSlots[item.slotIndex].frame.width > 1.01
+                            || (pageSlots[item.slotIndex].frame.width > 1.01
                                 && context.triage[item.assetID]?.tags.contains("group") == true)
                     }.count)
                     // One photo split across two slides is a gesture; more read as a template, and a
@@ -568,7 +570,7 @@ public enum PageSearch {
                     // same moment repeats the picture.
                     // Edge to edge only: there a wide view can fill one slide instead (edgeCropFloor);
                     // other families mat or stack it.
-                    for item in fit.placed where edge && page.expandedSlots[item.slotIndex].frame.width > 1.01 {
+                    for item in fit.placed where edge && pageSlots[item.slotIndex].frame.width > 1.01 {
                         // Only a photo that could fill one slide has a better place; a panorama
                         // that cannot would otherwise end up small on a paper band.
                         let record = context.photos[item.assetID]

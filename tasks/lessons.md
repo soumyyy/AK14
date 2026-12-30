@@ -103,3 +103,10 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 
 ## A server copy can be older than the app (2026-12-30)
 - The first remote theme file would have replaced newer bundled themes. Anything downloadable needs an edition, and the newer one wins.
+
+## A test that always fails is a finding, not weather (2026-12-30)
+- The timing guard was written off as "known, load only" from 2026-11-05 to 2026-12-30. Ten minutes with `sample` showed real waste: over half the search rebuilt a list it already had.
+- Rule: profile a timing failure once before calling it known. The note must say what was measured.
+
+## When a step may fail quietly, test that it can succeed (2026-12-30)
+- The director carries on without a refused step, so nobody saw the Worker refusing `edit`. When client and server each keep a list, add a test that compares the two.

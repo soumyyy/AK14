@@ -73,7 +73,9 @@ public struct StoryFacts: Sendable, Equatable, Codable {
             let words = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
             out.append(days.count <= 10 ? "\(words[days.count - 2]) days" : "\(days.count) days")
         } else if let day = days.first {
-            out.append([day.weekday, Self.daypart(day.last ?? day.first)].compactMap { $0 }.joined(separator: " "))
+            // "Saturday night" only when all of it was at night.
+            let part = Self.daypart(day.first) == Self.daypart(day.last) ? Self.daypart(day.first) : nil
+            out.append([day.weekday, part].compactMap { $0 }.joined(separator: " "))
         }
         if let first = days.first, let date = Int(first.date.suffix(2)) {
             out.append("\(date <= 10 ? "Early" : date <= 20 ? "Mid" : "Late") \(Self.format(first.date, "MMMM"))")
@@ -279,7 +281,9 @@ public enum StyleStoryBuilder {
             }!
             let r = left.remove(at: best)
             // A near copy of a photo already in never helps, however good it is.
-            if picked.contains(where: { (distance(r.assetID, $0) ?? 1) < 0.28 }) { continue }
+            // Two views of one building are nearer to a copy than two photos of the same people.
+            let copy = kind(q.features[r.assetID]) == .people ? 0.28 : 0.42
+            if picked.contains(where: { (distance(r.assetID, $0) ?? 1) < copy }) { continue }
             picked.append(r.assetID)
             counts[kind(q.features[r.assetID]), default: 0] += 1
             perDay[records[r.assetID]?.metadata.localDateTime.map { String($0.prefix(10)) } ?? "", default: 0] += 1

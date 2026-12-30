@@ -24,3 +24,23 @@ import Testing
     #expect(!bundled.contains("Avoid recognizable template fingerprints"))
     #expect(!worker.contains("Avoid recognizable template fingerprints"))
 }
+
+/// The app names each model step, and the Worker refuses names it does not know. `edit` was refused for three weeks
+/// and nothing said so: the app carries on without a step that fails.
+@Test func theWorkerAllowsEveryStepTheAppAsksFor() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let server = try String(contentsOf: root.appending(path: "backend/worker/src/index.js"), encoding: .utf8)
+    let list = try #require(server.firstMatch(of: /ALLOWED_SCHEMAS = new Set\(\[([^\]]*)\]\)/)).1
+    let allowed = Set(list.matches(of: /"([a-z_]+)"/).map { String($0.1) })
+    var asked: Set<String> = []
+    for file in try FileManager.default.contentsOfDirectory(at: root.appending(path: "Sources/Director"), includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+        let source = try String(contentsOf: file, encoding: .utf8)
+        for match in source.matches(of: /call\("([a-z-]+)"/) { asked.insert(String(match.1)) }
+        for match in source.matches(of: /stage: (?:String = )?"([a-z-]+)"/) { asked.insert(String(match.1)) }
+        for match in source.matches(of: /schemaName: "([a-z_]+)"/) { asked.insert(String(match.1)) }
+        for match in source.matches(of: /let stage = attempt == 0 \? "([a-z-]+)" : "([a-z-]+)"/) { asked.formUnion([String(match.1), String(match.2)]) }
+    }
+    let names = Set(asked.map { $0.replacingOccurrences(of: "-", with: "_") })
+    #expect(names.isSuperset(of: ["triage", "planner", "edit", "strongest"]), "this test no longer finds the steps: \(names.sorted())")
+    #expect(names.subtracting(allowed).isEmpty, "the Worker would refuse \(names.subtracting(allowed).sorted())")
+}
