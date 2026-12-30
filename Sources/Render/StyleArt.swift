@@ -56,6 +56,18 @@ public enum StyleArt {
         case "swatches": pen.swatches()
         case "heart", "star", "sparkle", "arrow", "ring", "underline", "squiggle", "burst": pen.doodle(name)
         case "daisy", "sun", "cloud", "smiley", "cherry", "butterfly", "leaf", "bolt": pen.sticker(name)
+        case "statusbar": pen.statusBar()
+        case "nowplaying": pen.nowPlaying()
+        case "camrollbar": pen.camRollBar()
+        case "perfline": pen.perfLine()
+        case "perfseam": pen.perfSeam()
+        case "teartab": pen.tearTab()
+        case "stubstamp": pen.stubStamp()
+        case "newsrule": pen.newsRule()
+        case "halftoneband": pen.halftoneBand()
+        case "risocircle": pen.risoCircle()
+        case "risoblock": pen.risoBlock()
+        case "regmark": pen.regMark()
         default: break
         }
         ctx.restoreGState()
@@ -607,6 +619,255 @@ private struct Pen {
             let p = CGMutablePath(); p.addLines(between: [CGPoint(x: w * 0.58, y: h * 0.1), CGPoint(x: w * 0.24, y: h * 0.56), CGPoint(x: w * 0.47, y: h * 0.56), CGPoint(x: w * 0.4, y: h * 0.9), CGPoint(x: w * 0.76, y: h * 0.42), CGPoint(x: w * 0.53, y: h * 0.42)]); p.closeSubpath()
             dieCut([p]); fill(p, tint ?? ink(0xF6C82D))
         }
+    }
+
+    // MARK: Phone, transit, newsprint and riso art
+
+    /// Minimal phone status strip: optional time on the left, signal/wifi/battery glyphs on the right.
+    func statusBar() {
+        let c = tint ?? ink(0x1C1C1E)
+        // Subtle shadow keeps white status icons legible against bright skies on the lock screen.
+        let light = line(1) == "shadow"
+        func draw(_ body: () -> Void) {
+            if light { shadowed(8, 1, 0.45, body) } else { body() }
+        }
+        draw {
+            if !line(0).isEmpty {
+                type(line(0), "font-inter@600", in: CGRect(x: 0, y: h * 0.12, width: w * 0.24, height: h * 0.76), c, size: h * 0.68, align: 0)
+            }
+            // Battery icon at the far right.
+            let bh = h * 0.48, bw = bh * 2.05, by = (h - bh) / 2, bx = w - bw - bh * 0.22
+            let body = CGPath(roundedRect: CGRect(x: bx, y: by, width: bw, height: bh), cornerWidth: bh * 0.24, cornerHeight: bh * 0.24, transform: nil)
+            stroke(body, c.copy(alpha: 0.65) ?? c, max(1.6, bh * 0.1))
+            let fillRect = CGRect(x: bx + bh * 0.16, y: by + bh * 0.16, width: (bw - bh * 0.32) * 0.82, height: bh - bh * 0.32)
+            fill(CGPath(roundedRect: fillRect, cornerWidth: bh * 0.1, cornerHeight: bh * 0.1, transform: nil), c)
+            fill(CGPath(roundedRect: CGRect(x: bx + bw + bh * 0.1, y: by + bh * 0.3, width: bh * 0.14, height: bh * 0.4), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil), c.copy(alpha: 0.65) ?? c)
+            // Concentric Wi-Fi arcs to the left of the battery.
+            let wx = bx - bh * 1.15, wy = by + bh * 0.84
+            for r in [bh * 0.34, bh * 0.62, bh * 0.9] {
+                let arc = CGMutablePath()
+                arc.addArc(center: CGPoint(x: wx, y: wy), radius: r, startAngle: -.pi * 0.78, endAngle: -.pi * 0.22, clockwise: false)
+                stroke(arc, c, max(1.6, bh * 0.11))
+            }
+            fill(CGPath(ellipseIn: CGRect(x: wx - bh * 0.1, y: wy - bh * 0.16, width: bh * 0.2, height: bh * 0.2), transform: nil), c)
+            // Four ascending signal bars.
+            let sx = wx - bh * 2.1, barW = bh * 0.19, gap = bh * 0.14
+            for i in 0..<4 {
+                let frac = 0.36 + 0.21 * CGFloat(i), barH = bh * frac
+                let r = CGRect(x: sx + CGFloat(i) * (barW + gap), y: by + bh - barH, width: barW, height: barH)
+                fill(CGPath(roundedRect: r, cornerWidth: barW * 0.35, cornerHeight: barW * 0.35, transform: nil), c)
+            }
+        }
+    }
+
+    /// Phone media widget with abstract disc art, scrubber and controls. Never carries a real song or brand.
+    func nowPlaying() {
+        let dark = line(2) != "light"
+        let card = tint ?? (dark ? ink(0x1C1C20, 0.92) : ink(0xFFFFFF, 0.96))
+        let primary = dark ? ink(0xFFFFFF) : ink(0x17171A)
+        let muted = dark ? ink(0xAEAEB4) : ink(0x6E6E73)
+        let accent = dark ? ink(0x4DA3FF) : ink(0x1F87FF)
+        let rad = min(w, h) * 0.18
+        let path = CGPath(roundedRect: box, cornerWidth: rad, cornerHeight: rad, transform: nil)
+        shadowed(18, 6, dark ? 0.32 : 0.16) { fill(path, card) }
+        stroke(path, dark ? ink(0xFFFFFF, 0.14) : ink(0x000000, 0.08), 1.5)
+        // Left square abstract vinyl/equalizer emblem.
+        let pad = h * 0.15, artSide = h - pad * 2, artRect = CGRect(x: pad, y: pad, width: artSide, height: artSide)
+        fill(CGPath(roundedRect: artRect, cornerWidth: artSide * 0.16, cornerHeight: artSide * 0.16, transform: nil), dark ? ink(0x2E313A) : ink(0xE9EBF0))
+        let discC = CGPoint(x: artRect.midX, y: artRect.midY), discR = artSide * 0.34
+        fill(CGPath(ellipseIn: CGRect(x: discC.x - discR, y: discC.y - discR, width: discR * 2, height: discR * 2), transform: nil), dark ? ink(0x17171C) : ink(0x2C2C32))
+        stroke(CGPath(ellipseIn: CGRect(x: discC.x - discR * 0.68, y: discC.y - discR * 0.68, width: discR * 1.36, height: discR * 1.36), transform: nil), accent.copy(alpha: 0.65) ?? accent, max(1.4, artSide * 0.02))
+        fill(CGPath(ellipseIn: CGRect(x: discC.x - discR * 0.3, y: discC.y - discR * 0.3, width: discR * 0.6, height: discR * 0.6), transform: nil), accent)
+        fill(CGPath(ellipseIn: CGRect(x: discC.x - discR * 0.09, y: discC.y - discR * 0.09, width: discR * 0.18, height: discR * 0.18), transform: nil), dark ? ink(0x1C1C20) : ink(0xFFFFFF))
+        // Title, subtitle, progress bar and transport controls.
+        let tx = artRect.maxX + pad * 0.9, tw = w - tx - pad
+        type(line(0), "font-inter@700", in: CGRect(x: tx, y: pad * 1.05, width: tw * 0.84, height: h * 0.2), primary, size: h * 0.175, align: 0)
+        type(line(1), "font-inter@500", in: CGRect(x: tx, y: pad * 1.05 + h * 0.21, width: tw * 0.84, height: h * 0.15), muted, size: h * 0.125, align: 0)
+        // Small waveform bars at top-right of the card.
+        let waveX = w - pad - h * 0.22, waveY = pad * 1.15
+        for (i, frac) in [0.5, 0.95, 0.65, 0.8].enumerated() {
+            let bh = h * 0.15 * CGFloat(frac), bw = h * 0.028
+            fill(CGPath(roundedRect: CGRect(x: waveX + CGFloat(i) * bw * 1.9, y: waveY + h * 0.15 - bh, width: bw, height: bh), cornerWidth: bw / 2, cornerHeight: bw / 2, transform: nil), accent)
+        }
+        // Scrubber bar.
+        let barY = h * 0.59, barH = max(4, h * 0.036)
+        fill(CGPath(roundedRect: CGRect(x: tx, y: barY, width: tw, height: barH), cornerWidth: barH / 2, cornerHeight: barH / 2, transform: nil), dark ? ink(0xFFFFFF, 0.18) : ink(0x000000, 0.12))
+        fill(CGPath(roundedRect: CGRect(x: tx, y: barY, width: tw * 0.38, height: barH), cornerWidth: barH / 2, cornerHeight: barH / 2, transform: nil), primary)
+        let knob = barH * 1.85
+        fill(CGPath(ellipseIn: CGRect(x: tx + tw * 0.38 - knob / 2, y: barY + barH / 2 - knob / 2, width: knob, height: knob), transform: nil), primary)
+        // Transport controls (prev, pause, next).
+        let cy = h * 0.79, midX = tx + tw * 0.5, step = min(tw * 0.22, h * 0.42), iconH = h * 0.15
+        func tri(_ cx: CGFloat, _ dir: CGFloat) {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: cx - dir * iconH * 0.45, y: cy - iconH * 0.48))
+            p.addLine(to: CGPoint(x: cx + dir * iconH * 0.5, y: cy))
+            p.addLine(to: CGPoint(x: cx - dir * iconH * 0.45, y: cy + iconH * 0.48)); p.closeSubpath()
+            fill(p, primary)
+        }
+        tri(midX - step, -1); tri(midX - step + iconH * 0.46, -1)
+        let pw = iconH * 0.28
+        fill(CGPath(roundedRect: CGRect(x: midX - pw * 1.35, y: cy - iconH * 0.5, width: pw, height: iconH), cornerWidth: pw * 0.3, cornerHeight: pw * 0.3, transform: nil), primary)
+        fill(CGPath(roundedRect: CGRect(x: midX + pw * 0.35, y: cy - iconH * 0.5, width: pw, height: iconH), cornerWidth: pw * 0.3, cornerHeight: pw * 0.3, transform: nil), primary)
+        tri(midX + step - iconH * 0.46, 1); tri(midX + step, 1)
+    }
+
+    /// Minimal photo-library footer toolbar with real photo count and geometric icons.
+    func camRollBar() {
+        let bg = tint ?? ink(0xF8F8FA, 0.96), inkDark = ink(0x1C1C1E), muted = ink(0x6E6E73)
+        fill(CGPath(rect: box, transform: nil), bg)
+        fill(CGPath(rect: CGRect(x: 0, y: 0, width: w, height: 1.5), transform: nil), ink(0x000000, 0.1))
+        // Left 2×2 library grid glyph.
+        let s = h * 0.32, gx = h * 0.48, gy = (h - s) / 2, cell = s * 0.43, gap = s * 0.14
+        for row in 0..<2 { for col in 0..<2 {
+            let r = CGRect(x: gx + CGFloat(col) * (cell + gap), y: gy + CGFloat(row) * (cell + gap), width: cell, height: cell)
+            fill(CGPath(roundedRect: r, cornerWidth: 2, cornerHeight: 2, transform: nil), ink(0x1F87FF))
+        } }
+        type(line(0), "font-inter@600", in: CGRect(x: w * 0.2, y: h * 0.18, width: w * 0.6, height: h * 0.36), inkDark, size: h * 0.28)
+        if !line(1).isEmpty {
+            type(line(1), "font-inter@400", in: CGRect(x: w * 0.2, y: h * 0.54, width: w * 0.6, height: h * 0.28), muted, size: h * 0.21)
+        }
+        // Right subtle heart outline.
+        let hx = w - h * 0.64, hy = h * 0.5, hr = h * 0.16, hp = CGMutablePath()
+        hp.move(to: CGPoint(x: hx, y: hy + hr * 0.9))
+        hp.addCurve(to: CGPoint(x: hx - hr, y: hy - hr * 0.15), control1: CGPoint(x: hx - hr * 0.55, y: hy + hr * 0.45), control2: CGPoint(x: hx - hr, y: hy + hr * 0.2))
+        hp.addArc(center: CGPoint(x: hx - hr * 0.5, y: hy - hr * 0.25), radius: hr * 0.5, startAngle: .pi, endAngle: 0, clockwise: false)
+        hp.addArc(center: CGPoint(x: hx + hr * 0.5, y: hy - hr * 0.25), radius: hr * 0.5, startAngle: .pi, endAngle: 0, clockwise: false)
+        hp.addCurve(to: CGPoint(x: hx, y: hy + hr * 0.9), control1: CGPoint(x: hx + hr, y: hy + hr * 0.2), control2: CGPoint(x: hx + hr * 0.55, y: hy + hr * 0.45))
+        stroke(hp, muted, max(2, h * 0.025))
+    }
+
+    /// Horizontal ticket perforation running seamlessly across slides (27 px pitch divides 1080 evenly).
+    func perfLine() {
+        let color = tint ?? ink(0x463E34, 0.52), cy = h / 2
+        let pitch: CGFloat = 27, dashW: CGFloat = 13, dashH = max(3, min(5.5, h * 0.24))
+        for x in stride(from: pitch * 0.5, to: w, by: pitch) {
+            fill(CGPath(roundedRect: CGRect(x: x - dashW / 2, y: cy - dashH / 2, width: dashW, height: dashH), cornerWidth: dashH / 2, cornerHeight: dashH / 2, transform: nil), color)
+        }
+    }
+
+    /// Vertical perforated tear seam straddling a slide boundary, with semicircular ticket notches.
+    func perfSeam() {
+        let holeColor = tint ?? ink(0xCFC5B3), lineColor = ink(0x463E34, 0.45)
+        let cx = w / 2, r = min(w * 0.46, 22)
+        let stubY = h * CGFloat(Double(line(0)) ?? 0.78)
+        ctx.saveGState(); ctx.setLineDash(phase: 0, lengths: [10, 11])
+        let p = CGMutablePath(); p.move(to: CGPoint(x: cx, y: r + 8)); p.addLine(to: CGPoint(x: cx, y: h - r - 8))
+        stroke(p, lineColor, 2.4); ctx.restoreGState()
+        for ny in [0, stubY, h] as [CGFloat] {
+            let circle = CGPath(ellipseIn: CGRect(x: cx - r, y: ny - r, width: r * 2, height: r * 2), transform: nil)
+            fill(circle, holeColor)
+            stroke(circle, ink(0x463E34, 0.35), 1.6)
+        }
+    }
+
+    /// Symmetric tear-off tab straddling a swipe cut: left label stays on left slide, right label on right slide.
+    func tearTab() {
+        let base = tint ?? ink(0xBE362A), cream = ink(0xF7F1E3)
+        let rad = min(w, h) * 0.26
+        let path = CGPath(roundedRect: box, cornerWidth: rad, cornerHeight: rad, transform: nil)
+        shadowed(8, 2, 0.18) { fill(path, base) }
+        // Dotted cut line down the exact middle so neither word is sliced by the slide edge.
+        ctx.saveGState(); ctx.setLineDash(phase: 0, lengths: [5, 5])
+        let mid = CGMutablePath(); mid.move(to: CGPoint(x: w / 2, y: 6)); mid.addLine(to: CGPoint(x: w / 2, y: h - 6))
+        stroke(mid, cream.copy(alpha: 0.6) ?? cream, 1.8); ctx.restoreGState()
+        type(line(0).uppercased(), "font-jetbrainsmono@700", in: CGRect(x: 12, y: h * 0.2, width: w / 2 - 22, height: h * 0.6), cream, size: h * 0.38, tracking: 1.5)
+        type(line(1).uppercased(), "font-jetbrainsmono@700", in: CGRect(x: w / 2 + 10, y: h * 0.2, width: w / 2 - 22, height: h * 0.6), cream, size: h * 0.38, tracking: 1.5)
+    }
+
+    /// Crisp rectangular rubber-ink transit validation stamp.
+    func stubStamp() {
+        let c = tint ?? ink(0x18365E)
+        let outer = CGPath(roundedRect: box.insetBy(dx: 4, dy: 4), cornerWidth: 8, cornerHeight: 8, transform: nil)
+        let inner = CGPath(roundedRect: box.insetBy(dx: 11, dy: 11), cornerWidth: 5, cornerHeight: 5, transform: nil)
+        stroke(outer, c, 3.5); stroke(inner, c.copy(alpha: 0.7) ?? c, 1.5)
+        type(line(0).uppercased(), "font-jetbrainsmono@700", in: CGRect(x: 16, y: h * 0.17, width: w - 32, height: h * 0.38), c, tracking: 2)
+        if !line(1).isEmpty {
+            type(line(1).uppercased(), "font-jetbrainsmono@600", in: CGRect(x: 16, y: h * 0.57, width: w - 32, height: h * 0.24), c.copy(alpha: 0.82) ?? c, tracking: 1.5)
+        }
+    }
+
+    /// Classic newspaper double rule with a centered diamond ornament.
+    func newsRule() {
+        let c = tint ?? ink(0x141413), midY = h / 2
+        let gap = min(w * 0.06, h * 1.4), cx = w / 2
+        func segment(_ x0: CGFloat, _ x1: CGFloat) {
+            fill(CGPath(rect: CGRect(x: x0, y: midY - 4.5, width: max(0, x1 - x0), height: 3.5), transform: nil), c)
+            fill(CGPath(rect: CGRect(x: x0, y: midY + 2.5, width: max(0, x1 - x0), height: 1.5), transform: nil), c)
+        }
+        segment(0, cx - gap); segment(cx + gap, w)
+        let d = min(h * 0.44, 11), diamond = CGMutablePath()
+        diamond.move(to: CGPoint(x: cx, y: midY - d)); diamond.addLine(to: CGPoint(x: cx + d, y: midY))
+        diamond.addLine(to: CGPoint(x: cx, y: midY + d)); diamond.addLine(to: CGPoint(x: cx - d, y: midY)); diamond.closeSubpath()
+        fill(diamond, c)
+    }
+
+    /// Monochrome newsprint halftone dot band for margins and section headers.
+    func halftoneBand() {
+        let c = tint ?? ink(0x141413, 0.55)
+        let step: CGFloat = 12, rows = max(2, Int(h / step))
+        ctx.setFillColor(c)
+        for row in 0..<rows {
+            let t = 1 - CGFloat(row) / CGFloat(max(1, rows - 1))
+            let r = max(1.1, step * (0.14 + 0.24 * t))
+            let offset: CGFloat = row % 2 == 0 ? 0 : step / 2
+            let y = (CGFloat(row) + 0.5) * (h / CGFloat(rows))
+            for x in stride(from: offset + step / 2, to: w, by: step) {
+                ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+            }
+        }
+    }
+
+    /// Large spot-colour risograph circle with subtle soy-ink stipple tooth.
+    mutating func risoCircle() {
+        let c = tint ?? ink(0xF15025)
+        let d = min(w, h), r = CGRect(x: (w - d) / 2, y: (h - d) / 2, width: d, height: d)
+        let circle = CGPath(ellipseIn: r, transform: nil)
+        fill(circle, c)
+        // Subtle knockout grain dots break the flat digital fill so it reads like soy ink on uncoated paper.
+        clipped(circle) {
+            ctx.setFillColor(ink(0xF4EFE6, 0.14))
+            for _ in 0..<260 {
+                let x = CGFloat(rng.range(Double(r.minX), Double(r.maxX)))
+                let y = CGFloat(rng.range(Double(r.minY), Double(r.maxY)))
+                let s = CGFloat(rng.range(1.6, 4.2))
+                ctx.fillEllipse(in: CGRect(x: x, y: y, width: s, height: s))
+            }
+        }
+    }
+
+    /// Bold spot-colour risograph block (rect, pill or arch) with subtle riso tooth.
+    mutating func risoBlock() {
+        let c = tint ?? ink(0x1B4FE0), style = line(0)
+        let path: CGPath
+        if style == "pill" {
+            let rad = min(w, h) / 2
+            path = CGPath(roundedRect: box, cornerWidth: rad, cornerHeight: rad, transform: nil)
+        } else if style == "arch" {
+            let p = CGMutablePath(), rad = min(w / 2, h)
+            p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: w, y: rad))
+            p.addArc(center: CGPoint(x: w / 2, y: rad), radius: rad, startAngle: 0, endAngle: .pi, clockwise: true)
+            p.closeSubpath(); path = p
+        } else {
+            path = CGPath(rect: box, transform: nil)
+        }
+        fill(path, c)
+        clipped(path) {
+            ctx.setFillColor(ink(0xF4EFE6, 0.13))
+            for _ in 0..<220 {
+                let x = CGFloat(rng.range(0, Double(w))), y = CGFloat(rng.range(0, Double(h))), s = CGFloat(rng.range(1.5, 3.8))
+                ctx.fillEllipse(in: CGRect(x: x, y: y, width: s, height: s))
+            }
+        }
+    }
+
+    /// Print-shop registration crosshair for margin corners.
+    func regMark() {
+        let c = tint ?? ink(0x1B4FE0), cx = w / 2, cy = h / 2, r = min(w, h) * 0.28
+        stroke(CGPath(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2), transform: nil), c, 1.8)
+        let cross = CGMutablePath()
+        cross.move(to: CGPoint(x: 0, y: cy)); cross.addLine(to: CGPoint(x: w, y: cy))
+        cross.move(to: CGPoint(x: cx, y: 0)); cross.addLine(to: CGPoint(x: cx, y: h))
+        stroke(cross, c, 1.6)
     }
 }
 

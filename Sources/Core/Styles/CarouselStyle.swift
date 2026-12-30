@@ -24,6 +24,7 @@ public enum StyleLibrary {
     public static let version = "styles-1"
     public static let all: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
+        cameraRoll, ticketStub, sundayPaper, riso,
     ]
     public static func style(_ id: String) -> CarouselStyle? { all.first { $0.id == id } }
 
