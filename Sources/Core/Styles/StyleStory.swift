@@ -314,9 +314,13 @@ public enum StyleStoryBuilder {
         // Good openers only: within reach of the best once the planner's own pick is set aside.
         var values: [(id: AssetID, value: Double)] = photos.map { p in (id: p.id, value: coverValue(p) - (p.id == cover ? 1.0 : 0.0)) }
         values.sort { a, b in a.value == b.value ? a.id < b.id : a.value > b.value }
-        let floor = values[0].value - 0.3, closer = rest.last?.id
+        // An opener has to stop a thumb: close to the best, not a murky frame, and somebody's face if it is of people.
+        let dull = Set(photos.filter { p in
+            (p.features?.meanLuminance ?? 0.5) < 0.24 || (p.kind == .people && !p.faces.contains { $0.box.height > 0.05 }) || p.kind == .detail
+        }.map(\.id))
+        let floor = values[0].value - 0.2, closer = rest.last?.id
         var near: [AssetID] = []
-        for one in values where one.value > floor && one.id != first.id && one.id != closer && near.count < 5 { near.append(one.id) }
+        for one in values where one.value > floor && !dull.contains(one.id) && one.id != first.id && one.id != closer && near.count < 5 { near.append(one.id) }
         return ([first] + rest, [first.id] + near)
     }
 

@@ -268,7 +268,7 @@ struct Board {
     /// Something else that is true of the photo just placed, in the same letter case.
     private mutating func another(like words: String) -> String {
         let photo = used.last, day = story.facts.day(photo?.day)
-        let options = [StoryFacts.daypart(photo?.local), day?.short, day.map { "day \($0.number)" }, photo?.clock].compactMap { $0 }
+        let options = [StoryFacts.daypart(photo?.local), day?.short, photo?.clock].compactMap { $0 }
         guard let choice = options.first(where: { told["=" + $0.lowercased(), default: 0] == 0 }) else { return "" }
         told["=" + choice.lowercased(), default: 0] += 1
         if words == words.uppercased() { return choice.uppercased() }
