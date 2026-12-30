@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "edition": 2,
  "pages": {
   "cover-full": {
    "slots": [
@@ -1890,7 +1891,25 @@
    "closer": "one-small",
    "overlay": "#FFFFFF",
    "most": 13,
-   "suits": 0.76
+   "suits": 0.76,
+   "colourways": [
+    {
+     "ground": "flat:F4F1EA",
+     "ink": "#22201C",
+     "accent": "#22201C",
+     "muted": "#8E877B"
+    },
+    {
+     "ground": "flat:E9ECEC",
+     "ink": "#1D2426",
+     "accent": "#1D2426",
+     "muted": "#7F8B8E"
+    }
+   ],
+   "covers": [
+    "cover-poster",
+    "cover-full"
+   ]
   },
   {
    "id": "index",
@@ -1918,7 +1937,25 @@
    "closer": "one-small",
    "overlay": "#FFFFFF",
    "most": 26,
-   "suits": 0.78
+   "suits": 0.78,
+   "colourways": [
+    {
+     "ground": "flat:EFEDE6",
+     "ink": "#23211C",
+     "accent": "#2F5D8A",
+     "muted": "#87827A"
+    },
+    {
+     "ground": "flat:FFFFFF",
+     "ink": "#101010",
+     "accent": "#D9471F",
+     "muted": "#8C8C8C"
+    }
+   ],
+   "covers": [
+    "cover-inset",
+    "cover-poster"
+   ]
   },
   {
    "id": "linen",
@@ -1952,7 +1989,25 @@
    },
    "overlay": "#FFFFFF",
    "most": 15,
-   "suits": 0.72
+   "suits": 0.72,
+   "colourways": [
+    {
+     "ground": "paper:DFE3DA",
+     "ink": "#2F3A30",
+     "accent": "#6E7F5E",
+     "muted": "#7D8877"
+    },
+    {
+     "ground": "paper:EADAD2",
+     "ink": "#4A2C2A",
+     "accent": "#A2574B",
+     "muted": "#977B74"
+    }
+   ],
+   "covers": [
+    "cover-oval",
+    "cover-poster"
+   ]
   },
   {
    "id": "city-guide",
@@ -1981,7 +2036,11 @@
    "case": "lower",
    "overlay": "#FFFFFF",
    "most": 20,
-   "suits": 0.82
+   "suits": 0.82,
+   "covers": [
+    "cover-grid",
+    "cover-full"
+   ]
   },
   {
    "id": "silver",
@@ -2016,7 +2075,19 @@
    "overlay": "#FFFFFF",
    "most": 18,
    "suits": 0.74,
-   "grain": 0.05
+   "grain": 0.05,
+   "colourways": [
+    {
+     "ground": "flat:EDEDEB",
+     "ink": "#111111",
+     "accent": "#111111",
+     "muted": "#77776F"
+    }
+   ],
+   "covers": [
+    "cover-inset",
+    "cover-full"
+   ]
   },
   {
    "id": "concrete",
@@ -2046,7 +2117,24 @@
    "closer": "one-low",
    "overlay": "#FFFFFF",
    "most": 22,
-   "suits": 0.72
+   "suits": 0.72,
+   "colourways": [
+    {
+     "ground": "flat:E4E0D6",
+     "ink": "#141414",
+     "accent": "#1F4FD8",
+     "muted": "#6A675F"
+    },
+    {
+     "ground": "flat:C9CFCB",
+     "ink": "#10201A",
+     "accent": "#E3542B",
+     "muted": "#56615B"
+    }
+   ],
+   "covers": [
+    "cover-bracket"
+   ]
   },
   {
    "id": "noir",
@@ -2082,7 +2170,27 @@
    "most": 16,
    "suits": 0.6,
    "dark": 0.3,
-   "grain": 0.07
+   "grain": 0.07,
+   "colourways": [
+    {
+     "ground": "flat:0C0C0D",
+     "ink": "#EDEBE6",
+     "accent": "#E8C547",
+     "muted": "#8B8983",
+     "overlay": "#E8C547"
+    },
+    {
+     "ground": "flat:101014",
+     "ink": "#EDEBE6",
+     "accent": "#5FA8FF",
+     "muted": "#8B8983",
+     "overlay": "#F4F1EA"
+    }
+   ],
+   "covers": [
+    "cover-poster",
+    "cover-inset"
+   ]
   },
   {
    "id": "oxblood",
@@ -2114,7 +2222,25 @@
    },
    "overlay": "#FFFFFF",
    "most": 13,
-   "suits": 0.7
+   "suits": 0.7,
+   "colourways": [
+    {
+     "ground": "paper:3A1B33",
+     "ink": "#F2E3E6",
+     "accent": "#D9A5B3",
+     "muted": "#B795A3"
+    },
+    {
+     "ground": "paper:5B2A17",
+     "ink": "#F6E7D2",
+     "accent": "#E0A66B",
+     "muted": "#C99F7E"
+    }
+   ],
+   "covers": [
+    "cover-inset",
+    "cover-poster"
+   ]
   },
   {
    "id": "forest",
@@ -2147,7 +2273,25 @@
    },
    "overlay": "#FFFFFF",
    "most": 15,
-   "suits": 0.72
+   "suits": 0.72,
+   "colourways": [
+    {
+     "ground": "paper:2B3524",
+     "ink": "#F1EBD6",
+     "accent": "#D3A95B",
+     "muted": "#AEB398"
+    },
+    {
+     "ground": "paper:14323A",
+     "ink": "#EAF0EA",
+     "accent": "#C9B06B",
+     "muted": "#96AEB1"
+    }
+   ],
+   "covers": [
+    "cover-oval",
+    "cover-poster"
+   ]
   },
   {
    "id": "nocturne",
@@ -2182,7 +2326,25 @@
    "most": 17,
    "suits": 0.55,
    "dark": 0.45,
-   "grain": 0.05
+   "grain": 0.05,
+   "colourways": [
+    {
+     "ground": "flat:20172B",
+     "ink": "#F0E6F2",
+     "accent": "#D9A441",
+     "muted": "#A193AE"
+    },
+    {
+     "ground": "flat:0F2430",
+     "ink": "#E9EFE9",
+     "accent": "#E0B15E",
+     "muted": "#8FA6AF"
+    }
+   ],
+   "covers": [
+    "cover-inset",
+    "cover-oval"
+   ]
   },
   {
    "id": "checker",
@@ -2210,7 +2372,31 @@
    "case": "lower",
    "overlay": "#FFFFFF",
    "most": 26,
-   "suits": 0.72
+   "suits": 0.72,
+   "colourways": [
+    {
+     "ground": "flat:F1E4E4",
+     "ink": "#1C1416",
+     "accent": "#C22F4E",
+     "muted": "#1C1416"
+    },
+    {
+     "ground": "flat:E3EBE4",
+     "ink": "#14201A",
+     "accent": "#1F7A4D",
+     "muted": "#14201A"
+    },
+    {
+     "ground": "flat:FFF3C9",
+     "ink": "#1A1710",
+     "accent": "#D9471F",
+     "muted": "#1A1710"
+    }
+   ],
+   "covers": [
+    "cover-bracket",
+    "cover-grid"
+   ]
   },
   {
    "id": "feed",
@@ -2239,7 +2425,25 @@
    "case": "lower",
    "overlay": "#FFFFFF",
    "most": 30,
-   "suits": 0.74
+   "suits": 0.74,
+   "colourways": [
+    {
+     "ground": "flat:E3E8E6",
+     "ink": "#17201E",
+     "accent": "#17201E",
+     "muted": "#73807C"
+    },
+    {
+     "ground": "flat:F1E6DF",
+     "ink": "#2A1D18",
+     "accent": "#2A1D18",
+     "muted": "#8E7A70"
+    }
+   ],
+   "covers": [
+    "cover-bracket",
+    "cover-inset"
+   ]
   }
  ]
 }

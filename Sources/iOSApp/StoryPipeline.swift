@@ -138,8 +138,10 @@ struct StoryPipeline: Sendable {
             warnings.append("Designed layouts unavailable: \(error.localizedDescription)")
             designedLibrary = nil
         }
-        let vocabulary = designedLibrary?.vocabulary(for: aspect) ?? []
-        let pages = (try? StylePackLoader.loadDesignedPages())?.vocabulary(for: aspect) ?? []
+        // The app lays out photos only on pages AK14 drew. The imported catalogue stays out of what people post.
+        _ = designedLibrary
+        let vocabulary: [DesignedSet] = []
+        let pages = (try? StylePackLoader.loadDesignedSets(file: "authored-pages"))?.vocabulary(for: aspect) ?? []
 
         stageStart = clock.now
         if modelAssist, let client = responsesClient {
@@ -280,14 +282,17 @@ struct StoryPipeline: Sendable {
         if exactSet { request.exact = photos.map(\.assetID) }
         let story = StyleStoryBuilder.build(request, distance: index.distance)
         let looks = StyleLibrary.documents(for: story, exact: exactSet)
+        // Kept so a look can be laid out again, differently, from the editor.
+        try store.write(story, to: StyleStory.file)
         var styleSlides: [String: [URL]] = [:]
         for (offset, look) in looks.enumerated() {
             try Task.checkCancellation()
-            progress("Rendering \(look.style.name) · \(offset + 1) of \(looks.count)")
+            progress("Making your covers · \(offset + 1) of \(looks.count)")
             let id = look.document.id
-            // Covers are what gets browsed, so they are drawn well; the rest are rough drafts from thumbnails the
-            // analysis already made. The editor sharpens the look that is opened, and export uses the originals.
-            styleSlides[id] = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
+            // Covers are what gets browsed. The first look opens at once, so its other slides are drafted too; every
+            // other look starts as its bare pages and is drawn when someone opens it. Drafting all of them kept
+            // people waiting a minute for slides they never saw.
+            styleSlides[id] = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer, whole: offset == 0,
                                                           directory: runRoot.appending(path: "slides/\(id)", directoryHint: .isDirectory))
             try store.write(look.document, to: "documents/\(id).json")
             try store.write(look.document, to: "documents/originals/\(id).json")
@@ -365,12 +370,16 @@ struct StoryPipeline: Sendable {
         return promotedOptions
     }
 
-    private static func renderDrafts(_ document: CanvasDocument, photos: [AssetID: PhotoRecord], folder: URL, thumbnailer: Thumbnailer,
+    private static func renderDrafts(_ document: CanvasDocument, photos: [AssetID: PhotoRecord], folder: URL, thumbnailer: Thumbnailer, whole: Bool,
                                      directory: URL) async throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var bare = document
+        bare.layers = []
+        let pages = bare
         let drawn = await Array(0..<document.slideCount).asyncMap(limit: 3) { slide -> Result<URL, Error> in
             Result {
-                let image = try DocumentRenderer().previewSlide(document, slide: slide, scale: slide == 0 ? 0.5 : 0.3, photos: photos) { photo in
+                let shown = slide == 0 || whole
+                let image = try DocumentRenderer().previewSlide(shown ? document : pages, slide: slide, scale: slide == 0 ? 0.5 : shown ? 0.3 : 0.1, photos: photos) { photo in
                     let original = folder.appending(path: photo.sourceRelativePaths[0])
                     return (try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: original, tier: slide == 0 ? .display : .analysis)) ?? original
                 }

@@ -6,7 +6,8 @@ struct StyleVoice {
     private let facts: StoryFacts
     private var said: Set<String> = []
     private var turn = 0
-    init(_ facts: StoryFacts) { self.facts = facts }
+    private var rng: SeededRandom
+    init(_ facts: StoryFacts) { self.facts = facts; rng = SeededRandom(seed: facts.seed) }
 
     private static func has(_ p: StylePhoto, _ words: [String]) -> Bool {
         p.features?.labels.prefix(7).contains { l in words.contains { l.identifier.contains($0) } } == true
@@ -30,7 +31,10 @@ struct StyleVoice {
         return out
     }
     mutating func note(_ p: StylePhoto) -> String? {
-        guard let line = Self.lines(for: p).first(where: { !said.contains($0) }) else { return nil }
+        // What is most particular to the photo comes first, so choose among the first few still unsaid.
+        let unsaid = Self.lines(for: p).filter { !said.contains($0) }.prefix(4)
+        guard !unsaid.isEmpty else { return nil }
+        let line = unsaid[unsaid.startIndex + Int(rng.next() % UInt64(unsaid.count))]
         said.insert(line); return line
     }
     /// What goes under a print: the town, then the time, then a line about the picture.
@@ -49,7 +53,8 @@ struct StyleVoice {
         if let early = facts.days.compactMap(\.first).filter({ $0.count >= 16 }).min(by: { $0.dropFirst(11) < $1.dropFirst(11) }),
            let hour = Int(early.dropFirst(11).prefix(2)), hour < 8, let clock = StoryFacts.clock(early) { pairs.append(("you up?", "since \(clock)")) }
         pairs += [("one more photo", "last one i swear"), ("reply to my email", "bad signal"), ("miss me?", "who’s this")]
-        guard let pair = pairs.first(where: { !said.contains($0.0) }) else { return nil }
+        let unsaid = pairs.filter { !said.contains($0.0) }
+        guard let pair = unsaid.isEmpty ? nil : unsaid[Int(rng.next() % UInt64(unsaid.count))] else { return nil }
         said.insert(pair.0); return pair
     }
 }

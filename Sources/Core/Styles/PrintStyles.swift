@@ -87,7 +87,8 @@ extension StyleLibrary {
         blurb: "A travel magazine with a masthead, columns and pull quotes. The facts in it are yours.", most: 21,
         suits: { 0.72 + ($0.facts.days.count > 1 ? 0.12 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
-        let W = b.W, H = b.H, facts = b.story.facts, ink = "#1D3B34", accent = "#C2502E", ground = "ground:paper:F3ECDD", m = 64.0
+        let W = b.W, H = b.H, facts = b.story.facts, m = 64.0
+        let (ink, accent, ground) = b.colourway([("#1D3B34", "#C2502E", "ground:paper:F3ECDD"), ("#1C2A4A", "#B5482F", "ground:paper:EDEBE4"), ("#4A1D24", "#A07A2C", "ground:paper:F4EAE0"), ("#1B1B1B", "#2F6B8F", "ground:flat:F6F6F3")])
         var x = b.addSlide(ground)
         b.line("ISSUE 01", font: "font-inter@600", Box(x: x + m, y: 44, w: 400, h: 30), colour: ink, align: "left", size: 22, tracking: 4)
         b.line((facts.month ?? "").uppercased(), font: "font-inter@600", Box(x: x + W - m - 500, y: 44, w: 500, h: 30), colour: ink, align: "right", size: 22, tracking: 4)
@@ -101,7 +102,7 @@ extension StyleLibrary {
         while b.hasPhotos, b.hasRoom {
             x = Double(b.slides) * W
             func folio(_ b: inout Board, _ x: Double) {
-                b.line(facts.title.uppercased(), font: "font-inter@600", Box(x: x + m, y: 40, w: 500, h: 28), colour: ink, align: "left", size: 20, tracking: 4)
+                b.line((facts.month ?? "The issue").uppercased(), font: "font-inter@600", Box(x: x + m, y: 40, w: 500, h: 28), colour: ink, align: "left", size: 20, tracking: 4)
                 b.line(String(format: "%02d", page), font: "font-inter@600", Box(x: x + W - m - 120, y: 40, w: 120, h: 28), colour: ink, align: "right", size: 20, tracking: 2)
                 b.shape(Box(x: x, y: 82, w: W, h: 3), ink)
                 page += 1
@@ -184,7 +185,7 @@ extension StyleLibrary {
         blurb: "Everything at once: tight tiles, one fat word, captions in pills and stickers on the joins.", most: 22,
         suits: { 0.66 + 0.24 * min(1, Double($0.photos.count) / 24) }) { b in
         var voice = StyleVoice(b.story.facts)
-        let W = b.W, H = b.H, facts = b.story.facts, gap = 14.0, orange = "#F2542D", ground = "ground:flat:FFFFFF"
+        let W = b.W, H = b.H, facts = b.story.facts, gap = 14.0, orange = b.colourway(["#F2542D", "#2B49D8", "#1F6B4A", "#D83A6B", "#141414"]), ground = "ground:flat:FFFFFF"
         let half = (W - 3 * gap) / 2, rowH = (H - 3 * gap) / 2
         // Half a gap at each edge would double at a cut, so the grid is measured to run on evenly.
         func cell(_ x: Double, _ col: Int, _ row: Int, _ cols: Int = 1, _ rows: Int = 1) -> Box {
@@ -229,7 +230,7 @@ extension StyleLibrary {
     static let contactSheet = CarouselStyle(id: "contact-sheet", name: "Contact Sheet", tone: .retro,
         blurb: "A light table. Film runs through every slide, and the keepers are circled in red.", most: 24,
         suits: { 0.7 + 0.12 * min(1, Double($0.photos.count) / 20) }) { b in
-        let W = b.W, H = b.H, facts = b.story.facts, black = "ground:flat:111112", cream = "#F1EADB", red = "#E23D28", amber = "#F0A23A"
+        let W = b.W, H = b.H, facts = b.story.facts, black = "ground:flat:111112", cream = "#F1EADB", red = b.colourway(["#E23D28", "#F2D13B", "#F4F1EA", "#3FA7F0"]), amber = "#F0A23A"
         let stripH = 470.0, frameW = 510.0, frameH = 344.0
         let keepers = max(1, min(15, b.queue.count / 3))
         var voice = StyleVoice(facts)
@@ -336,7 +337,7 @@ extension StyleLibrary {
         blurb: "Booth strips made from everyone’s faces, in black and white and faded colour.",
         suits: { $0.portraits.count < 6 ? 0 : 0.5 + 0.4 * min(1, Double($0.portraits.count) / 14) }) { b in
         let W = b.W, H = b.H, facts = b.story.facts, portraits = b.story.portraits
-        let checks = [("ground:gingham:DB5461", "#C7372F"), ("ground:gingham:3E6FA3", "#27477A")]
+        let checks = b.colourway([[("ground:gingham:DB5461", ""), ("ground:gingham:3E6FA3", "")], [("ground:gingham:2F7D5B", ""), ("ground:gingham:E0A32E", "")], [("ground:gingham:8E5BA6", ""), ("ground:gingham:E07A5F", "")], [("ground:gingham:3A3A3A", ""), ("ground:gingham:B23A48", "")]])
         // Every face big enough to print, each used once, the strongest photos first.
         var shots: [(StylePhoto, UnitRect)] = []
         for p in portraits { for f in p.faces where f.box.height * Double(p.pixelHeight) >= 170 { shots.append((p, f.box)) } }
@@ -405,7 +406,7 @@ extension StyleLibrary {
     static let camcorder = CarouselStyle(id: "camcorder", name: "Camcorder", tone: .retro,
         blurb: "Stills off an old tape, stamped with the time each one was taken.", most: 14,
         suits: { 0.6 + 0.35 * min(1, $0.darkness * 1.1) }) { b in
-        let W = b.W, H = b.H, facts = b.story.facts, white = "#F3F1EC", amber = "#FFA726", bar = 118.0
+        let W = b.W, H = b.H, facts = b.story.facts, white = "#F3F1EC", amber = b.colourway(["#FFA726", "#7CFF6B", "#FF5A4E", "#F3F1EC"]), bar = 118.0
         let soft = PhotoAdjustments(warmth: 0.2, saturation: -0.05, filmLook: 0.9)
         // Counted before drawing, because every slide prints the total.
         let count = b.queue.count, total = count <= 2 ? count : 1 + (count - 1) / 3 * 2 + (count - 1) % 3
@@ -439,7 +440,8 @@ extension StyleLibrary {
     /// White wall, thin frames, museum labels.
     static let galleryWall = CarouselStyle(id: "gallery-wall", name: "Gallery Wall", tone: .quiet,
         blurb: "Prints hung on a white wall with labels. The quiet one.", most: 17, suits: { _ in 0.68 }) { b in
-        let W = b.W, H = b.H, facts = b.story.facts, ink = "#26241F", quiet = "#6F6A60", ground = "ground:paper:E9E4DA"
+        let W = b.W, H = b.H, facts = b.story.facts, ink = "#26241F", quiet = "#6F6A60"
+        let ground = b.colourway(["ground:paper:E9E4DA", "ground:paper:DCE1DD", "ground:paper:E6D9D3", "ground:flat:F4F4F2"])
         func plate(_ b: inout Board, _ p: StylePhoto, _ x: Double, _ y: Double, _ w: Double) {
             b.line(p.town ?? facts.day(p.day)?.weekday ?? facts.title, font: "font-instrumentserif", Box(x: x, y: y, w: w, h: 48), colour: ink, align: "left", size: 46)
             b.line([facts.day(p.day)?.short, p.clock].compactMap { $0 }.joined(separator: ", "), font: "font-inter@400", Box(x: x, y: y + 50, w: w, h: 36), colour: quiet, align: "left", size: 29)

@@ -114,6 +114,8 @@ struct Board {
         let placed = steps.lazy.map { Box(x: box.x + $0, y: box.y, w: box.w, h: box.h) }
             .first { candidate in !cutsSomeone(p, crop, candidate) && !covers(candidate) } ?? Self.inside(box, W)
         let final = allowed > 0 ? placed : box
+        var look = look
+        if let caption = look.caption { look.caption = fresh(caption); if look.caption?.isEmpty == true { look.caption = nil } }
         layers.append(DocumentLayer(id: nextID("photo"), kind: .photo, frame: UnitRect(x: final.x, y: final.y, width: final.w, height: final.h),
                                     rotation: look.rotation, z: nextZ(), assetID: p.id, crop: crop, adjustments: look.adjustments,
                                     border: look.border, shadow: look.shadow, mask: look.mask, cornerRadius: look.corner,
@@ -228,6 +230,51 @@ struct Board {
         return false
     }
 
+    // MARK: Saying things once
+
+    private static let mostMentions = 2
+    /// What a reader has already been told, in lower case.
+    private var told: [String: Int] = [:]
+    /// Names that wear out: the title, the towns, the region, the weekdays.
+    private lazy var names: [String] = {
+        let facts = story.facts
+        let all = [facts.title, facts.place, facts.country].compactMap { $0 } + facts.towns + facts.days.compactMap(\.town) + facts.days.map(\.weekday) + story.photos.compactMap(\.town)
+        return Array(Set(all.map { $0.lowercased() })).filter { $0.count > 2 }.sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }
+    }()
+
+    /// The words as they may be printed. A place, a title or a weekday is said at most twice in a carousel; after
+    /// that its part of the line is dropped, or replaced with something else that is true of the latest photo.
+    mutating func fresh(_ words: String) -> String {
+        let separators = ["|", "\n", "  ·  ", " · ", "  —  ", " — ", "   ", ", "]
+        guard let separator = separators.first(where: { words.contains($0) }) else { return worn(words) ? another(like: words) : words }
+        let parts = words.components(separatedBy: separator)
+        if separator == "|" { return parts.map { $0.isEmpty ? $0 : fresh($0) }.joined(separator: separator) }
+        let kept = parts.filter { !worn($0) }
+        return kept.isEmpty ? another(like: words) : kept.joined(separator: separator)
+    }
+    /// Counts a mention, and says whether it was one too many.
+    private mutating func worn(_ part: String) -> Bool {
+        let lower = part.lowercased()
+        let found = names.filter { name in
+            guard let found = lower.range(of: name) else { return false }
+            let before = found.lowerBound == lower.startIndex ? nil : lower[lower.index(before: found.lowerBound)], after = found.upperBound == lower.endIndex ? nil : lower[found.upperBound]
+            return !(before?.isLetter ?? false) && !(after?.isLetter ?? false)
+        }
+        // "Monday in Munnar" is a mention of both. A line that is dropped was never read, so it does not count.
+        guard !found.contains(where: { told[$0, default: 0] >= Self.mostMentions }) else { return true }
+        for name in found { told[name, default: 0] += 1 }
+        return false
+    }
+    /// Something else that is true of the photo just placed, in the same letter case.
+    private mutating func another(like words: String) -> String {
+        let photo = used.last, day = story.facts.day(photo?.day)
+        let options = [StoryFacts.daypart(photo?.local), day?.short, day.map { "day \($0.number)" }, photo?.clock].compactMap { $0 }
+        guard let choice = options.first(where: { told["=" + $0.lowercased(), default: 0] == 0 }) else { return "" }
+        told["=" + choice.lowercased(), default: 0] += 1
+        if words == words.uppercased() { return choice.uppercased() }
+        return words == words.lowercased() ? choice.lowercased() : choice.prefix(1).uppercased() + choice.dropFirst()
+    }
+
     // MARK: Words and stickers
 
     /// One line of type sized to its box.
@@ -235,6 +282,7 @@ struct Board {
     mutating func line(_ string: String, font: String, _ box: Box, colour: String, align: String = "center", size: Double? = nil, tracking: Double? = nil,
                        rotation: Double = 0, fill: String? = nil, corner: Double? = nil, outline: Double? = nil, shadow: Bool = false,
                        opacity: Double = 1, role: String? = nil) -> Box {
+        let string = fresh(string)
         guard !string.isEmpty else { return box }
         layers.append(DocumentLayer(id: nextID("text"), kind: .text, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h), rotation: rotation,
                                     z: nextZ(), opacity: opacity, border: outline ?? 0, shadow: shadow, cornerRadius: corner, string: string, fontID: font,
@@ -245,6 +293,8 @@ struct Board {
     }
     /// A paragraph, wrapped by the renderer.
     mutating func text(_ string: String, font: String, _ box: Box, size: Double, colour: String, align: String = "left", leading: Double = 6) {
+        let string = fresh(string)
+        guard !string.isEmpty else { return }
         layers.append(DocumentLayer(id: nextID("text"), kind: .text, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h),
                                     z: nextZ(), string: string, fontID: font, size: size, colour: colour, alignment: align, lineHeight: leading, textRole: "caption"))
         words.append(box)
@@ -264,6 +314,7 @@ struct Board {
     mutating func art(_ id: String, _ box: Box, rotation: Double = 0, text: String? = nil, tint: String? = nil, font: String? = nil,
                       opacity: Double = 1, blend: String? = nil, counts: Bool = false, under: Bool = false) -> Box {
         // Bands and routes belong to the page, not to the hand that rearranges it.
+        let text = text.map { id == "trail" || id == "swatches" ? $0 : fresh($0) }
         let fixed = ["airmail", "sprockets", "checker", "trail", "viewfinder"].contains(id)
         layers.append(DocumentLayer(id: nextID("art"), kind: .sticker, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h), rotation: rotation,
                                     z: under ? nextZ() - 100_000 : nextZ(), opacity: opacity, locked: fixed, assetID: AssetID(rawValue: "art-\(id)"), string: text, fontID: font,
@@ -296,6 +347,8 @@ struct Board {
     }
 
     mutating func tilt(_ most: Double) -> Double { rng.range(-most, most) }
+    /// One of a look's colourways, the same one all the way through.
+    func colourway<T>(_ choices: [T]) -> T { choices[Int((story.facts.seed >> 8) % UInt64(choices.count))] }
     mutating func pick<T>(_ values: [T]) -> T { values[Int(rng.next() % UInt64(values.count))] }
     private mutating func nextZ() -> Int { z += 1; return z }
     private var serial: Int { layers.count }

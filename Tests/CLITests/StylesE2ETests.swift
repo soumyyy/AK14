@@ -111,8 +111,11 @@ import Testing
             #expect(slides.count == document.slideCount)
             #expect(Set(document.layers.filter { $0.kind == .photo }.compactMap(\.assetID)).count == 9)
         }
-        let kraft = try JSONCoding.decoder.decode(CanvasDocument.self, from: Data(contentsOf: out.appending(path: "kraft/document.json")))
-        #expect(kraft.layers.contains { $0.textRole == "title" && $0.string == "Lisbon" }, "the town comes from the photos' own coordinates")
+        let titles = try made.compactMap { dir in
+            try JSONCoding.decoder.decode(CanvasDocument.self, from: Data(contentsOf: dir.appending(path: "document.json"))).layers.first { $0.textRole == "title" }?.string?.lowercased()
+        }
+        #expect(titles.contains { $0.contains("lisbon") }, "the town comes from the photos' own coordinates")
+        #expect(Set(titles).count >= 3, "looks made together should not all say the same thing: \(titles)")
     }
 
     @Test func theThemeFileIsSound() throws {
@@ -144,6 +147,8 @@ import Testing
         // A format from a later release is left alone, and so is something that is not a theme file.
         #expect(try library { $0["version"] = 2 } == nil)
         #expect(throws: (any Error).self) { try ThemeLibrary(data: Data("<html>".utf8)) }
+        let older = try #require(try library { $0["edition"] = 1 }), newer = try #require(try library { $0["edition"] = 99 })
+        #expect(older.edition < ThemeLibrary.bundled.edition && newer.edition > ThemeLibrary.bundled.edition)
         let retired = try #require(try library { $0["retired"] = ["kraft", "noir"] })
         #expect(retired.retired == ["kraft", "noir"])
     }
@@ -170,6 +175,59 @@ import Testing
     @Test func theWorkerServesTheThemesTheAppShips() throws {
         #expect(try Data(contentsOf: Self.source("backend/worker/src/themes.json")) == Data(contentsOf: Self.source("Sources/Core/Resources/themes.json")),
                 "run: npm --prefix backend/worker run sync-themes")
+    }
+
+    /// The owner's words: "just gives india india … repeats like a madman".
+    @Test func nothingIsSaidOverAndOver() {
+        for seed in 1...8 as ClosedRange<UInt64> {
+            let story = Self.story(26, seed: seed)
+            for (style, document) in StyleLibrary.documents(for: story) {
+                let words = document.layers.compactMap(\.string).flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "|\n")) }.map { $0.lowercased() }
+                #expect(!words.contains { $0.contains("portugal") && story.facts.country == nil }, "\(style.id) names a country it was told not to")
+                for name in ["lisbon", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] {
+                    let count = words.filter { $0.contains(name) }.count
+                    #expect(count <= 2, "\(style.id), seed \(seed): says \(name) \(count) times")
+                }
+            }
+        }
+    }
+
+    @Test func homeIsNeverTheHeadline() {
+        func facts(_ places: [PlaceIndex.Place], home: String?) -> StoryFacts {
+            let photos = places.indices.map { i in
+                PhotoRecord(assetID: AssetID(rawValue: "h\(i)"), contentSHA256: "\(i)", sourceRelativePaths: ["\(i).jpg"], byteCount: 1, fileType: "public.jpeg", pixelWidth: 3000, pixelHeight: 4000,
+                            exifOrientation: 1, metadata: CaptureMetadata(cameraModel: "iPhone", localDateTime: "2026:05:0\(1 + i % 9) 21:10:00"))
+            }
+            return StyleStoryBuilder.facts(photos, shownDays: Set(photos.map { String($0.metadata.localDateTime!.prefix(10)) }),
+                                           places: Dictionary(uniqueKeysWithValues: zip(photos.map(\.assetID), places)), shown: Set(photos.map(\.assetID)), home: home)
+        }
+        func at(_ town: String, _ region: String, _ country: String = "India") -> PlaceIndex.Place { .init(town: town, region: region, country: country) }
+        let across = [at("Munnar", "Kerala"), at("Jaipur", "Rajasthan"), at("Mumbai", "Maharashtra"), at("Shillong", "Meghalaya")]
+        let home = facts(across, home: "India"), abroad = facts(across, home: "France")
+        #expect(home.place == nil && home.country == nil && !home.titles.contains("India"))
+        #expect(abroad.place == "India")
+        #expect(facts([at("Munnar", "Kerala"), at("Kochi", "Kerala"), at("Munnar", "Kerala"), at("Kochi", "Kerala")], home: "India").place == "Kochi & Munnar")
+        // A suburb takes its city's name when the city is in the story too.
+        let index = PlaceIndex.shared
+        let suburb = index.place(near: GeoPoint(latitude: 10.0119, longitude: 76.3280)), city = index.place(near: GeoPoint(latitude: 9.9399, longitude: 76.2602))
+        let folded = PlaceIndex.folded([AssetID(rawValue: "a"): suburb!, AssetID(rawValue: "b"): city!])
+        #expect(Set(folded.values.map(\.town)) == ["Kochi"])
+        #expect(facts([at("Munnar", "Kerala")], home: "India").titles.contains("Friday night"))
+    }
+
+    @Test func eachNewEditIsItsOwn() {
+        let looks = StyleLibrary.all.filter { !["photobooth"].contains($0.id) }
+        for style in looks {
+            var openings: Set<String> = []
+            for seed in 1...12 as ClosedRange<UInt64> {
+                var story = Self.story(24, seed: 3)
+                story.covers = story.photos.prefix(5).map(\.id); story.seed = seed &* 0x9E37_79B9_7F4A_7C15
+                let document = style.compose(story)
+let first = document.layers(onSlide: 0)
+                openings.insert(([first.first { $0.kind == .photo }?.assetID?.rawValue ?? "", document.slideBackgrounds.first ?? ""] + first.compactMap(\.string)).joined(separator: "/"))
+            }
+            #expect(openings.count >= 8, "\(style.id) opened only \(openings.count) ways in 12 edits")
+        }
     }
 
     @Test func aTiltedPrintIsDrawnOnBothSidesOfACut() {

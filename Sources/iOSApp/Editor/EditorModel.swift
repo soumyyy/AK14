@@ -28,6 +28,7 @@ final class EditorModel {
     private let openedFromSavedDocument: Bool
     private let baselineDocument: CanvasDocument
     private var pendingPreviewSlides: Set<Int> = []
+    private let story: StyleStory?
     /// On-device analysis from the run, for lifting people out of photos and keeping faces in a crop.
     let features: [AssetID: PhotoFeatures]
 
@@ -38,6 +39,7 @@ final class EditorModel {
         let store = RunStore.open(option.runDirectory)
         let analysed = (try? store.read([PhotoFeatures].self, from: "cache/features.json")) ?? []
         features = Dictionary(analysed.map { ($0.assetID, $0) }, uniquingKeysWith: { a, _ in a })
+        story = try? store.read(StyleStory.self, from: StyleStory.file)
         let savedPath = "documents/\(option.id).json"
         let saved = try? store.read(CanvasDocument.self, from: savedPath)
         openedFromSavedDocument = saved != nil
@@ -69,6 +71,27 @@ final class EditorModel {
         }
         // Looks arrive as half-size drafts; opening one draws it properly, starting with the slide on screen.
         if document.isSingleStrip { requestPreview(slides: Set(0..<document.slideCount), prioritySlide: visibleSlide) }
+    }
+
+    /// Lays this look out again from the same photos: another opener, other words, other colours, another rhythm.
+    /// It is one edit, so undo brings the last one back.
+    var canRemix: Bool { document.isSingleStrip && story != nil && look != nil }
+    private var look: CarouselStyle? { document.id.hasPrefix("style-") ? StyleLibrary.style(String(document.id.dropFirst(6))) : nil }
+    func remix() {
+        guard var story, let look else { return }
+        // Two mixes can land on the same choices; ask again until something visible has changed.
+        for _ in 0..<6 {
+            story.seed = UInt64.random(in: 1...UInt64.max)
+            let next = look.compose(story)
+            guard next.slideCount > 0, next.layers.first(where: { $0.kind == .photo })?.assetID != document.layers.first(where: { $0.kind == .photo })?.assetID
+                || next.slideBackgrounds.first != document.slideBackgrounds.first else { continue }
+            selectedLayerID = nil
+            visibleSlide = 0
+            change("look_remixed", structural: true) { $0 = next }
+            previewURLs = alignedPipelineSlides(for: next.slideCount)
+            requestPreview(slides: Set(0..<next.slideCount), prioritySlide: 0)
+            return
+        }
     }
 
     /// Fragments of a photo split across slides must stay put; whole objects may go anywhere.
@@ -459,12 +482,18 @@ final class EditorModel {
         }
     }
 
+    /// Someone has swiped ahead of the drawing: the slide in front of them is drawn next.
+    func drawNext(_ slide: Int) {
+        if pendingPreviewSlides.contains(slide) { requestPreview(slides: [], prioritySlide: slide) }
+    }
+
     private func orderedSlideIndices(_ slides: Set<Int>, priority: Int, slideCount: Int) -> [Int] {
         let valid = slides.filter { $0 >= 0 && $0 < slideCount }.sorted()
         guard let priorityIndex = valid.firstIndex(of: priority) else { return valid }
         var ordered = [valid[priorityIndex]]
-        ordered.append(contentsOf: valid[..<priorityIndex])
+        // Then the way people swipe: onward first, and back to what was skipped.
         ordered.append(contentsOf: valid[(priorityIndex + 1)...])
+        ordered.append(contentsOf: valid[..<priorityIndex])
         return ordered
     }
 

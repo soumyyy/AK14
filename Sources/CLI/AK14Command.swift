@@ -46,7 +46,7 @@ struct AK14Command {
                 guard ThemeLibrary.supportedVersions.contains(library.version), problems.isEmpty else {
                     fail((["\(file.lastPathComponent) is not fit to publish (format \(library.version))"] + problems).joined(separator: "\n  "))
                 }
-                print("\(library.themes.count) themes, \(library.retired.count) retired: ready to publish")
+                print("edition \(library.edition): \(library.themes.count) themes, \(library.retired.count) retired: ready to publish")
             case .styles(let options):
                 print(try await StylesCommand.run(options).path)
             case .tasteReview(let dirs, let source, let out, let cache):

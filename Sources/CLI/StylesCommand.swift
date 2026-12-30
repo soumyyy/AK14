@@ -17,6 +17,8 @@ struct StylesOptions: Sendable, Equatable {
     var aspect = CarouselAspect.portrait4x5
     /// Use every photo in the folder, in file-name order.
     var exact = false
+    /// A different number makes a different edit of the same photos.
+    var seed: UInt64?
     var cache: URL
 
     static func parse(_ rest: [String], cwd: URL) throws -> StylesOptions {
@@ -44,6 +46,9 @@ struct StylesOptions: Sendable, Equatable {
             case "--aspect":
                 guard let aspect = CarouselAspect(rawValue: value) else { throw ArgumentError.invalidValue(flag, value) }
                 options.aspect = aspect
+            case "--seed":
+                guard let n = UInt64(value) else { throw ArgumentError.invalidValue(flag, value) }
+                options.seed = n
             case "--limit":
                 guard let n = Int(value), n >= 1 else { throw ArgumentError.invalidValue(flag, value) }
                 options.limit = n
@@ -89,7 +94,7 @@ enum StylesCommand {
             }
         }
         request.limit = options.limit
-        request.seed = SeededRandom.seed(photos.map(\.assetID.rawValue).sorted().joined())
+        request.seed = SeededRandom.seed(photos.map(\.assetID.rawValue).sorted().joined(), options.seed.map(String.init) ?? "")
         let story = StyleStoryBuilder.build(request, distance: index.distance)
         let looks = options.only.isEmpty ? StyleLibrary.documents(for: story, exact: options.exact)
             : options.only.compactMap(StyleLibrary.style).map { ($0, $0.compose(story)) }

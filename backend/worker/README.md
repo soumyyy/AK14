@@ -39,7 +39,7 @@ To add an invite, generate another token and add its hash to `INVITE_TOKEN_HASHE
 
 To ship a new look without an app release:
 
-1. Edit `Sources/Core/Resources/themes.json`. Render it on real photos: `ak14 styles <folder> --out <dir> --only <theme-id>`.
+1. Edit `Sources/Core/Resources/themes.json` and raise its `edition` by one. Apps ignore a file older than the one they shipped with. Render it on real photos: `ak14 styles <folder> --out <dir> --only <theme-id>`.
 2. Run `npm run publish-themes`. The app's own rules check the file first, and a file with any problem is not published.
 
 To stop offering a look, coded ones included, add its id to a top-level `"retired": []` list and publish. To go back to the deployed copy: `npx wrangler kv key delete --remote --binding AK14_ASSETS themes:v1`.

@@ -47,7 +47,7 @@ extension StyleLibrary {
             x += w; joins.append(x)
         }
         // The title goes where the first photo leaves room for it.
-        let title = String(b.story.facts.title.split(separator: " ").first ?? "").prefix(9)
+        let words = b.story.facts.title, title = (words.count <= 11 ? words[...] : words.split(separator: " ").first ?? "").prefix(11)
         let letterH = min(210, 900 / Double(max(4, title.count)) * 1.25)
         let titleSpots = [70.0, 130, H - letterH - 90, H - letterH - 160]
         let titleBox = titleSpots.map { Box(x: 60, y: $0, w: 960, h: letterH) }.first { b.isClear($0) } ?? Box(x: 60, y: 70, w: 960, h: letterH)
@@ -116,13 +116,14 @@ extension StyleLibrary {
         var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts
         let pinks = ["#EFA9B4", "#A9C7DD", "#F2D06B", "#B7CDA4", "#E8A07C"]
-        var x = b.addSlide("ground:kraft")
+        let (board, marker) = b.colourway([("ground:kraft", "#23402F"), ("ground:kraft:8F9A93", "#1E2B2A"), ("ground:kraft:D9C9AE", "#7A2E22"), ("ground:kraft:3A3734", "#F0E4CC"), ("ground:kraft:B98A78", "#3B1F1B")])
+        var x = b.addSlide(board)
         // Cover: one big polaroid, the title in fat serif, the dates on a ticket.
         b.art("sheet-torn", Box(x: x + 430, y: 40, w: 700, h: 620), rotation: 3, tint: pinks[0], under: true)
         b.art("sheet-grid", Box(x: x - 50, y: H * 0.42, w: 700, h: H * 0.5), rotation: -3, under: true)
         let title = facts.title
-        b.line(title, font: "font-fraunces@900", Box(x: x + 60, y: 78, w: 900, h: 190), colour: "#23402F", align: "left", size: 190, role: "title")
-        if let range = facts.range { b.line(range.lowercased(), font: "font-caveatbrush", Box(x: x + 66, y: 262, w: 640, h: 74), colour: "#23402F", align: "left", size: 66) }
+        b.line(title, font: "font-fraunces@900", Box(x: x + 60, y: 78, w: 900, h: 190), colour: marker, align: "left", size: 190, role: "title")
+        if let range = facts.range { b.line(range.lowercased(), font: "font-caveatbrush", Box(x: x + 66, y: 262, w: 640, h: 74), colour: marker, align: "left", size: 66) }
         if let p = b.take(0.86, ahead: 1) {
             let h = H - 640, w = h * 0.86
             b.photo(p, Box(x: x + 210, y: 420, w: w, h: h), .init(rotation: -2.5, mount: .polaroid, caption: voice.note(p) ?? p.town?.lowercased()))
@@ -133,7 +134,7 @@ extension StyleLibrary {
         b.pin("daisy", w: 170, h: 170, at: [(x + W - 20, H - 190), (x + 930, H - 130)], rotation: 10)
         var flip = false, count = 0
         while b.hasPhotos, b.hasRoom {
-            x = b.addSlide("ground:kraft"); flip.toggle(); count += 1
+            x = b.addSlide(board); flip.toggle(); count += 1
             let colour = pinks[count % pinks.count]
             // Papers first; the far one always reaches over the cut.
             b.art(count % 3 == 0 ? "sheet-lined" : "sheet-grid", Box(x: x + (flip ? 360 : -90), y: flip ? 60 : H * 0.36, w: 720, h: H * 0.55), rotation: b.tilt(4), under: true)
@@ -182,7 +183,7 @@ extension StyleLibrary {
         }
         // The last page is the receipt: what the trip came to, counted from the roll.
         if b.hasRoom, facts.rollCount > 0 {
-            x = b.addSlide("ground:kraft")
+            x = b.addSlide(board)
             b.art("sheet-grid", Box(x: x - 80, y: H * 0.3, w: 760, h: H * 0.56), rotation: -4, under: true)
             b.art("sheet-torn", Box(x: x + 480, y: 60, w: 560, h: H * 0.5), rotation: 4, tint: pinks[1], under: true)
             var rows = [facts.title.uppercased(), facts.range ?? "", "-"]
@@ -208,7 +209,8 @@ extension StyleLibrary {
         blurb: "A travel notebook. A dotted route runs through every slide, from day to day and town to town.", least: 2, most: 18,
         suits: { 0.62 + (($0.facts.days.count > 1) ? 0.18 : 0) + ($0.facts.towns.count > 1 ? 0.12 : 0) }) { b in
         var voice = StyleVoice(b.story.facts)
-        let W = b.W, H = b.H, facts = b.story.facts, green = "#2F5D46", red = "#C7432F", ground = "ground:dots"
+        let W = b.W, H = b.H, facts = b.story.facts
+        let (green, red, ground) = b.colourway([("#2F5D46", "#C7432F", "ground:dots"), ("#27406B", "#D9772B", "ground:dots:F3EFE6"), ("#5B2A3C", "#2F7D78", "ground:dots:F5EDEA"), ("#33322E", "#B8862B", "ground:dots:EDEBE3")])
         // Pairs, with a wide page every third slide and the last photo on its own.
         let rest = b.queue.count - 1, body = max(1, min(17, rest <= 1 ? 1 : (rest - 1 + 1) / 2 + 1))
         // The route goes down first, under everything.
@@ -268,12 +270,13 @@ extension StyleLibrary {
         blurb: "Postcards home, with stamps and postmarks from where and when each photo was taken.", least: 2, most: 16,
         suits: { $0.facts.place == nil ? 0.45 : 0.78 }) { b in
         var voice = StyleVoice(b.story.facts)
-        let W = b.W, H = b.H, facts = b.story.facts, navy = "#27477A", red = "#C8372D", ground = "ground:paper:EFE6D4"
+        let W = b.W, H = b.H, facts = b.story.facts, navy = "#27477A", red = "#C8372D"
+        let ground = b.colourway(["ground:paper:EFE6D4", "ground:paper:DDE5E8", "ground:paper:E9DDD2"])
         let slides = max(2, min(17, 1 + b.queue.count / 2))
         // The stamps are the user's own views, printed small.
         let views = b.story.photos.filter { $0.kind == .place }
         func postage(_ b: inout Board, _ slide: Int, _ box: Box, _ angle: Double) {
-            guard !views.isEmpty else { b.pin("postage", w: box.w, h: box.h, at: [(box.x + box.w / 2, box.y + box.h / 2)], rotation: angle, text: "\(facts.country ?? "Post")|\(slide)", tint: b.pick([navy, red, "#2F6B4F"])); return }
+            guard !views.isEmpty else { b.pin("postage", w: box.w, h: box.h, at: [(box.x + box.w / 2, box.y + box.h / 2)], rotation: angle, text: "Post|\(slide)", tint: b.pick([navy, red, "#2F6B4F"])); return }
             guard b.isClear(box) else { return }
             b.photo(views[slide % views.count], box, .init(rotation: angle, mount: .stamp, adjustments: PhotoAdjustments(contrast: 0.05, saturation: slide % 2 == 0 ? -1 : -0.3, filmLook: 0.6)))
         }
@@ -286,9 +289,9 @@ extension StyleLibrary {
         if let p = b.take(0.92, ahead: 1) {
             let w = 900.0, h = min(H - 440, w / 0.88)
             b.photo(p, Box(x: 90, y: 100, w: w, h: h), .init(mount: .print))
-            b.line("greetings from", font: "font-instrumentserif-italic", Box(x: 100, y: H - 316, w: 520, h: 70), colour: navy, align: "left", size: 64)
+            b.line(facts.title == facts.place ? "greetings from" : "a few lines from", font: "font-instrumentserif-italic", Box(x: 100, y: H - 316, w: 520, h: 70), colour: navy, align: "left", size: 64)
             b.line(facts.title, font: "font-dmserifdisplay", Box(x: 96, y: H - 256, w: 700, h: 170), colour: red, align: "left", size: 158, role: "title")
-            b.pin("postage", w: 190, h: 236, at: [(900, H - 215)], rotation: 4, text: "\(facts.country ?? facts.title)|\(facts.rollCount)", tint: navy)
+            b.pin("postage", w: 190, h: 236, at: [(900, H - 215)], rotation: 4, text: "\(facts.shortMonth ?? "Post")|\(facts.rollCount)", tint: navy)
             b.art("postmark", Box(x: 640, y: H - 390, w: 460, h: 240), rotation: -9, text: mark(p), tint: "#2D3A5E", opacity: 0.85)
         }
         var closings = ["wish you were here", "back soon, probably", "more when I’m home", "save me a seat"]

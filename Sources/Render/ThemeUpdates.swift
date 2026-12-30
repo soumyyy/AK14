@@ -40,6 +40,8 @@ public enum ThemeUpdates {
 
     private static func file(_ directory: URL) -> URL { directory.appending(path: "themes-v1.json") }
     private static func checked(_ data: Data) -> ThemeLibrary? {
-        (try? ThemeLibrary(data: data))?.usable(fontIDs: Set(BundledFonts.registeredIDs))
+        guard let library = (try? ThemeLibrary(data: data))?.usable(fontIDs: Set(BundledFonts.registeredIDs)),
+              library.edition >= ThemeLibrary.bundled.edition else { return nil }
+        return library
     }
 }

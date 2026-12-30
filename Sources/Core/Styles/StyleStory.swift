@@ -1,8 +1,8 @@
 import Foundation
 
 /// One photo as a style sees it.
-public struct StylePhoto: Sendable, Equatable {
-    public enum Kind: String, Sendable { case people, place, detail }
+public struct StylePhoto: Sendable, Equatable, Codable {
+    public enum Kind: String, Sendable, Codable { case people, place, detail }
     public let id: AssetID
     /// Width over height.
     public let aspect: Double
@@ -23,8 +23,8 @@ public struct StylePhoto: Sendable, Equatable {
 }
 
 /// True things about the roll that a style may print. Styles never invent a place, a date or a story.
-public struct StoryFacts: Sendable, Equatable {
-    public struct Day: Sendable, Equatable {
+public struct StoryFacts: Sendable, Equatable, Codable {
+    public struct Day: Sendable, Equatable, Codable {
         public let number: Int
         /// "2026:05:29"
         public let date: String
@@ -36,7 +36,8 @@ public struct StoryFacts: Sendable, Equatable {
         /// "29 May"
         public var short: String { StoryFacts.format(date, "d MMM") }
     }
-    /// "Kerala", "Lisbon": the smallest name that covers the whole story. Nil without locations.
+    /// "Lisbon", "Munnar & Kochi", "Kerala": the name people would use for the trip. Never the country they live
+    /// in, which tells their friends nothing. Nil without locations.
     public let place: String?
     public let country: String?
     public let towns: [String]
@@ -58,8 +59,34 @@ public struct StoryFacts: Sendable, Equatable {
         guard let first = days.first, let last = days.last else { return nil }
         return first == last ? first.short : "\(first.short) – \(last.short)"
     }
-    /// The words for a cover: the place, or the month, or nothing that pretends to know more.
-    public var title: String { place ?? days.first.map { Self.format($0.date, "MMMM") } ?? "Lately" }
+    /// The words this look opens with. Each look is given its own, so ten covers do not all say the same thing.
+    var headline: String?
+    /// Varies wording between looks and between remixes.
+    var seed: UInt64 = 0
+    /// The words for a cover.
+    public var title: String { headline ?? titles[0] }
+    /// Every true thing a cover could say, the place first when there is one worth naming.
+    public var titles: [String] {
+        var out: [String] = []
+        if let place { out.append(place) }
+        if days.count > 1 {
+            let words = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+            out.append(days.count <= 10 ? "\(words[days.count - 2]) days" : "\(days.count) days")
+        } else if let day = days.first {
+            out.append([day.weekday, Self.daypart(day.last ?? day.first)].compactMap { $0 }.joined(separator: " "))
+        }
+        if let first = days.first, let date = Int(first.date.suffix(2)) {
+            out.append("\(date <= 10 ? "Early" : date <= 20 ? "Mid" : "Late") \(Self.format(first.date, "MMMM"))")
+            out.append(Self.format(first.date, "MMMM"))
+        }
+        return out.isEmpty ? ["Lately"] : out
+    }
+    /// "morning", "late": the part of the day on the camera's clock.
+    static func daypart(_ local: String?) -> String? {
+        guard let local, local.count >= 13, let hour = Int(local.dropFirst(11).prefix(2)) else { return nil }
+        switch hour { case 0..<4: return "very late"; case 4..<7: return "early"; case 7..<11: return "morning"; case 11..<14: return "midday"
+        case 14..<17: return "afternoon"; case 17..<20: return "evening"; default: return "night" }
+    }
     public func day(_ number: Int?) -> Day? { days.first { $0.number == number } }
 
     static func parse(_ local: String) -> Date? {
@@ -87,7 +114,9 @@ public struct StoryFacts: Sendable, Equatable {
 }
 
 /// The photos of one carousel in order, cover first and closer last, with what is true about them.
-public struct StyleStory: Sendable {
+public struct StyleStory: Sendable, Codable {
+    /// Where a run keeps it. It holds town names, never coordinates.
+    public static let file = "styles/story.json"
     public var photos: [StylePhoto]
     /// Good photos that did not make the story. Looks may borrow a face or a cut-out person from them.
     public var bench: [StylePhoto] = []
@@ -98,8 +127,18 @@ public struct StyleStory: Sendable {
     public var keepOrder = false
     /// Every photo must appear.
     public var isExact = false
+    /// Photos strong enough to open on, best first. Each look opens on a different one.
+    public var covers: [AssetID] = []
     public init(photos: [StylePhoto], facts: StoryFacts, seed: UInt64, aspect: CarouselAspect) {
         self.photos = photos; self.facts = facts; self.seed = seed; self.aspect = aspect
+    }
+
+    /// Moves a photo to the front and puts the old opener back where the camera took it.
+    mutating func open(on id: AssetID) {
+        guard photos.first?.id != id, let index = photos.firstIndex(where: { $0.id == id }), index < photos.count - 1 else { return }
+        let opener = photos.remove(at: index), old = photos.removeFirst()
+        let place = photos.dropLast().firstIndex { ($0.local ?? "9") > (old.local ?? "9") } ?? max(0, photos.count - 1)
+        photos.insert(old, at: place); photos.insert(opener, at: 0)
     }
 
     /// The same story told with at most `count` photos. The cover and the closer stay, and so does the last photo
@@ -139,6 +178,8 @@ public enum StyleStoryBuilder {
         /// Photos the planner picked, which outrank the rest.
         public var preferred: Set<AssetID> = []
         public var seed: UInt64 = 1
+        /// The country the user lives in, in English. It is never printed.
+        public var homeCountry: String? = Locale.current.region.flatMap { Locale(identifier: "en_US").localizedString(forRegionCode: $0.identifier) }
         public init(photos: [PhotoRecord], features: [AssetID: PhotoFeatures], ranked: [RankedCandidate], aspect: CarouselAspect) {
             self.photos = photos; self.features = features; self.ranked = ranked; self.aspect = aspect
         }
@@ -154,7 +195,8 @@ public enum StyleStoryBuilder {
         for photo in request.photos {
             if let point = photo.metadata.location { towns[photo.assetID] = PlaceIndex.shared.place(near: point) }
         }
-        let facts = facts(request.photos, shownDays: shownDays, places: towns, shown: chosenSet)
+        towns = PlaceIndex.folded(towns)
+        let facts = facts(request.photos, shownDays: shownDays, places: towns, shown: chosenSet, home: request.homeCountry)
         let strengths = Dictionary(request.ranked.map { ($0.assetID, strength($0)) }, uniquingKeysWith: { a, _ in a })
         func photo(_ id: AssetID) -> StylePhoto? {
             guard let r = records[id] else { return nil }
@@ -166,9 +208,11 @@ public enum StyleStoryBuilder {
                               day: facts.days.first { $0.date == date }?.number)
         }
         var photos = chosen.compactMap(photo)
-        if !request.keepOrder { photos = order(photos, cover: request.cover, aspect: request.aspect) }
+        var covers: [AssetID] = []
+        if !request.keepOrder { (photos, covers) = order(photos, cover: request.cover, aspect: request.aspect) }
         var story = StyleStory(photos: photos, facts: facts, seed: request.seed, aspect: request.aspect)
         story.keepOrder = request.keepOrder
+        story.covers = covers
         story.isExact = request.exact != nil
         if request.exact == nil {
             // Nothing that looks like a photo already shown, and only people: that is all the bench is for.
@@ -213,6 +257,9 @@ public enum StyleStoryBuilder {
         let dated = Dictionary(grouping: pool) { records[$0.assetID]?.metadata.localDateTime.map { String($0.prefix(10)) } ?? "" }
         var picked: [AssetID] = [], counts: [StylePhoto.Kind: Int] = [:], perDay: [String: Int] = [:]
         var left = pool
+        // A nudge from the seed. Clear winners still win; near ties fall differently in each new edit.
+        var rng = SeededRandom(seed: q.seed)
+        let nudge = Dictionary(uniqueKeysWithValues: pool.map { ($0.assetID, rng.range(0, 0.07)) })
         while picked.count < q.limit, !left.isEmpty {
             func cost(_ r: RankedCandidate) -> Double {
                 let near = picked.compactMap { distance(r.assetID, $0) }.min() ?? 1
@@ -226,7 +273,7 @@ public enum StyleStoryBuilder {
             }
             let best = left.indices.max { a, b in
                 func value(_ i: Int) -> Double {
-                    strength(left[i]) + (q.preferred.contains(left[i].assetID) ? 0.18 : 0) - cost(left[i])
+                    strength(left[i]) + (nudge[left[i].assetID] ?? 0) + (q.preferred.contains(left[i].assetID) ? 0.18 : 0) - cost(left[i])
                 }
                 return value(a) == value(b) ? left[a].assetID > left[b].assetID : value(a) < value(b)
             }!
@@ -242,8 +289,8 @@ public enum StyleStoryBuilder {
 
     /// Capture order, with the strongest frame that fills a slide pulled to the front and a frame that
     /// breathes left for the end.
-    static func order(_ photos: [StylePhoto], cover: AssetID?, aspect: CarouselAspect) -> [StylePhoto] {
-        guard photos.count > 2 else { return photos }
+    static func order(_ photos: [StylePhoto], cover: AssetID?, aspect: CarouselAspect) -> ([StylePhoto], [AssetID]) {
+        guard photos.count > 2 else { return (photos, photos.map(\.id)) }
         let box = Double(aspect.exportWidth) / Double(aspect.exportHeight)
         func coverValue(_ p: StylePhoto) -> Double {
             var v = p.strength
@@ -264,13 +311,19 @@ public enum StyleStoryBuilder {
         if let last = tail.filter({ $0.kind == .place }).max(by: { $0.strength < $1.strength }) {
             rest.removeAll { $0.id == last.id }; rest.append(last)
         }
-        return [first] + rest
+        // Good openers only: within reach of the best once the planner's own pick is set aside.
+        var values: [(id: AssetID, value: Double)] = photos.map { p in (id: p.id, value: coverValue(p) - (p.id == cover ? 1.0 : 0.0)) }
+        values.sort { a, b in a.value == b.value ? a.id < b.id : a.value > b.value }
+        let floor = values[0].value - 0.3, closer = rest.last?.id
+        var near: [AssetID] = []
+        for one in values where one.value > floor && one.id != first.id && one.id != closer && near.count < 5 { near.append(one.id) }
+        return ([first] + rest, [first.id] + near)
     }
 
     // MARK: - Facts
 
     static func facts(_ photos: [PhotoRecord], shownDays: Set<String>, places: [AssetID: PlaceIndex.Place],
-                      shown: Set<AssetID>) -> StoryFacts {
+                      shown: Set<AssetID>, home: String?) -> StoryFacts {
         let byDay = Dictionary(grouping: photos.filter { !$0.metadata.isScreenshot && $0.metadata.localDateTime != nil }) {
             String($0.metadata.localDateTime!.prefix(10))
         }.filter { shownDays.contains($0.key) }
@@ -288,13 +341,23 @@ public enum StyleStoryBuilder {
         let seen = used.compactMap { places[$0.assetID] }
         var place: String?, country: String?
         if !seen.isEmpty {
-            func covers(_ key: KeyPath<PlaceIndex.Place, String>) -> String? {
+            func covers(_ key: KeyPath<PlaceIndex.Place, String>, _ share: Double) -> String? {
                 guard let name = common(seen.map { $0[keyPath: key] }), !name.isEmpty,
-                      Double(seen.filter { $0[keyPath: key] == name }.count) >= 0.8 * Double(seen.count) else { return nil }
+                      Double(seen.filter { $0[keyPath: key] == name }.count) >= share * Double(seen.count) else { return nil }
                 return name
             }
-            country = covers(\.country)
-            place = covers(\.town) ?? covers(\.region) ?? country
+            // Someone at home does not need telling which country they are in.
+            country = covers(\.country, 0.8).flatMap { $0 == home ? nil : $0 }
+            // The town that holds most of it, two towns that share it, the region, and abroad the country.
+            var tally: [String: Int] = [:]
+            for one in seen { tally[one.town, default: 0] += 1 }
+            let byTown = tally.keys.sorted { (a: String, b: String) -> Bool in tally[a]! == tally[b]! ? a < b : tally[a]! > tally[b]! }
+            var pair: String?
+            if byTown.count > 1, Double(tally[byTown[0]]! + tally[byTown[1]]!) >= 0.75 * Double(seen.count) {
+                let both = "\(byTown[0]) & \(byTown[1])"
+                if both.count <= 18 { pair = both }
+            }
+            place = covers(\.town, 0.55) ?? pair ?? covers(\.region, 0.8) ?? country
         }
         var towns: [String] = []
         for photo in used.sorted(by: { ($0.metadata.localDateTime ?? "9") < ($1.metadata.localDateTime ?? "9") }) {

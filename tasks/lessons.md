@@ -92,3 +92,14 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 
 ## Try the smallest and the strictest input (2026-12-30)
 - Every look rendered well on 26 photos; nine photos in a fixed order crashed one. Test 1, 2, 3 and odd counts, and keep-order, before calling a layout done.
+
+## Judge a look on photos that are not yours to choose (2026-12-30)
+- On the owner's phone every look said "India", over and over. My test roll had one dominant town, so I never saw the fallback to the country, and I read "the place name is true" as "the place name is worth saying".
+- Rules: never print the user's own country. Say any place, title or weekday at most twice in a carousel (`Board.fresh`). Test with photos from several towns, one town, and none.
+
+## Same input, new edit (2026-12-30)
+- "Repeatable" was tested and "different next time" was not, so each run changed only tilts, and every look opened on the same photo.
+- Rule: a new run or a remix must change the opener, words, colours or rhythm. `eachNewEditIsItsOwn` checks it.
+
+## A server copy can be older than the app (2026-12-30)
+- The first remote theme file would have replaced newer bundled themes. Anything downloadable needs an edition, and the newer one wins.

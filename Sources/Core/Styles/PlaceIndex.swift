@@ -2,10 +2,12 @@ import Foundation
 
 /// Names the town a photo was taken in from a bundled city list. Nothing leaves the device.
 public struct PlaceIndex: Sendable {
-    public struct Place: Sendable, Equatable, Hashable {
+    public struct Place: Sendable, Equatable {
         public let town: String, region: String, country: String
-        public init(town: String, region: String, country: String) {
-            self.town = town; self.region = region; self.country = country
+        /// Where the town is and how many live there, for folding a suburb into its city.
+        public var centre: GeoPoint?, population = 0.0
+        public init(town: String, region: String, country: String, centre: GeoPoint? = nil, population: Double = 0) {
+            self.town = town; self.region = region; self.country = country; self.centre = centre; self.population = population
         }
     }
     private struct City: Sendable { let place: Place, latitude: Double, longitude: Double, population: Double }
@@ -21,7 +23,7 @@ public struct PlaceIndex: Sendable {
         for line in text.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard f.count == 6, let lat = Double(f[1]), let lon = Double(f[2]) else { continue }
-            let city = City(place: Place(town: String(f[0]), region: String(f[4]), country: String(f[5])),
+            let city = City(place: Place(town: String(f[0]), region: String(f[4]), country: String(f[5]), centre: GeoPoint(latitude: lat, longitude: lon), population: Double(f[3]) ?? 15_000),
                             latitude: lat, longitude: lon, population: Double(f[3]) ?? 15_000)
             grid[Self.key(Int(lat.rounded(.down)), Int(lon.rounded(.down))), default: []].append(city)
         }
@@ -45,6 +47,22 @@ public struct PlaceIndex: Sendable {
             }
         } }
         return best?.place
+    }
+
+    /// People say "Kochi", not the name of the suburb they happened to stand in. A town close to a much bigger one
+    /// that is also in the story takes the bigger one's name.
+    public static func folded(_ places: [AssetID: Place]) -> [AssetID: Place] {
+        var cities: [String: Place] = [:]
+        for place in places.values { cities[place.town] = place }
+        var into: [String: Place] = [:]
+        for small in cities.values {
+            let near = cities.values.filter { big in
+                guard let a = small.centre, let b = big.centre, big.population > small.population * 3 else { return false }
+                return kilometres(a, b) <= 35
+            }
+            into[small.town] = near.max { $0.population == $1.population ? $0.town > $1.town : $0.population < $1.population }
+        }
+        return places.mapValues { into[$0.town] ?? $0 }
     }
 
     public static func kilometres(_ a: GeoPoint, _ b: GeoPoint) -> Double {

@@ -34,12 +34,23 @@ public struct ThemeLibrary: Sendable {
         let most: Int, suits: Double
         /// How much more it suits a dark set of photos.
         var dark: Double?, grain: Double?
+        /// Other colourways and other covers it may open with. One of each is chosen per carousel.
+        var colourways: [Colourway]?, covers: [String]?
+        struct Colourway: Decodable, Sendable { let ground: String, ink: String, accent: String, muted: String; var overlay: String? }
+
+        func inColours(of c: Colourway?) -> Theme {
+            guard let c else { return self }
+            return Theme(id: id, name: name, blurb: blurb, tone: tone, ground: c.ground, ink: c.ink, accent: c.accent, muted: c.muted, fonts: fonts, cover: cover, pages: pages,
+                         closer: closer, photo: photo, corner: corner, case: `case`, overlay: c.overlay ?? overlay, most: most, suits: suits, dark: dark, grain: grain, colourways: nil, covers: covers)
+        }
     }
     /// The file format, not the edition. An app ignores formats it does not know.
     public static let supportedVersions: ClosedRange<Int> = 1...1
     public let version: Int
     let pages: [String: Page]
     public let themes: [Theme]
+    /// Counts up with every change to the file, so an app never swaps its own themes for older ones.
+    public let edition: Int
     /// Looks to stop offering, coded ones included.
     public let retired: Set<String>
     /// Entries that could not be read, by name.
@@ -49,18 +60,18 @@ public struct ThemeLibrary: Sendable {
     public init(data: Data) throws {
         struct Lenient<T: Decodable>: Decodable { let value: T?; init(from d: Decoder) { value = try? T(from: d) } }
         struct Named: Decodable { let id: String? }
-        struct File: Decodable { let version: Int; let pages: [String: Lenient<Page>]; let themes: [Lenient<Theme>]; let retired: [String]? }
+        struct File: Decodable { let version: Int; let edition: Int?; let pages: [String: Lenient<Page>]; let themes: [Lenient<Theme>]; let retired: [String]? }
         struct Names: Decodable { let themes: [Lenient<Named>] }
         let file = try JSONDecoder().decode(File.self, from: data), names = (try? JSONDecoder().decode(Names.self, from: data))?.themes.map { $0.value?.id } ?? []
-        version = file.version
+        version = file.version; edition = file.edition ?? 0
         pages = file.pages.compactMapValues(\.value)
         themes = file.themes.compactMap(\.value)
         retired = Set(file.retired ?? [])
         skipped = file.pages.filter { $0.value.value == nil }.map(\.key).sorted()
             + zip(file.themes, names).filter { $0.0.value == nil }.map { $0.1 ?? "unnamed theme" }
     }
-    private init(version: Int, pages: [String: Page], themes: [Theme], retired: Set<String>) {
-        self.version = version; self.pages = pages; self.themes = themes; self.retired = retired; skipped = []
+    private init(version: Int, edition: Int = 0, pages: [String: Page], themes: [Theme], retired: Set<String>) {
+        self.version = version; self.edition = edition; self.pages = pages; self.themes = themes; self.retired = retired; skipped = []
     }
 
     /// The themes shipped with the app.
@@ -80,13 +91,12 @@ public struct ThemeLibrary: Sendable {
     public func usable(fontIDs: Set<String>) -> ThemeLibrary? {
         guard Self.supportedVersions.contains(version) else { return nil }
         let sound = pages.filter { $0.value.isSound }
-        let trial = ThemeLibrary(version: version, pages: sound, themes: themes, retired: retired)
         var seen: Set<String> = []
         let kept = themes.filter { theme in
             ThemeLibrary(version: version, pages: sound, themes: [theme], retired: []).problems(fontIDs: fontIDs).isEmpty && seen.insert(theme.id).inserted
         }
         guard !kept.isEmpty else { return nil }
-        return ThemeLibrary(version: trial.version, pages: sound, themes: kept, retired: retired)
+        return ThemeLibrary(version: version, edition: edition, pages: sound, themes: kept, retired: retired)
     }
 
     /// What is wrong with the file, in words, or nothing.
@@ -102,6 +112,8 @@ public struct ThemeLibrary: Sendable {
             }
         }
         for theme in themes {
+            for id in theme.covers ?? [] where pages[id]?.cover != true { out.append("\(theme.id): \(id) is not a cover") }
+            for c in theme.colourways ?? [] { for hex in [c.ink, c.accent, c.muted, c.overlay ?? "#FFFFFF"] where hex.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil { out.append("\(theme.id): bad colour \(hex)") } }
             if theme.pages.isEmpty || theme.pages.count > 24 { out.append("\(theme.id): needs between 1 and 24 pages") }
             if !(1...40).contains(theme.most) || !theme.suits.isFinite { out.append("\(theme.id): most or suits is out of range") }
             if theme.id.range(of: "^[a-z0-9][a-z0-9-]{0,39}$", options: .regularExpression) == nil { out.append("\(theme.id): bad id") }
@@ -121,7 +133,12 @@ public struct ThemeLibrary: Sendable {
     // MARK: Laying out
 
     private func lay(_ theme: Theme, on b: inout Board) {
-        guard let cover = pages[theme.cover], b.hasPhotos else { return }
+        let colours: [Theme.Colourway?] = [nil] + (theme.colourways ?? []).map { $0 }
+        let theme = theme.inColours(of: b.colourway(colours))
+        let openers = [theme.cover] + (theme.covers ?? [])
+        guard let cover = pages[openers[Int((facts(b).seed >> 24) % UInt64(openers.count))]] ?? pages[theme.cover], b.hasPhotos else { return }
+        // The rhythm is the theme's; where it starts is this carousel's own.
+        let start = Int((facts(b).seed >> 32) % UInt64(max(1, theme.pages.count)))
         let ground = "ground:\(theme.ground)", facts = b.story.facts
         var recent: [String] = [], shown = 0
         // A cover that needs more photos than there are gives way to one that needs a single one.
@@ -138,7 +155,7 @@ public struct ThemeLibrary: Sendable {
                 guard let match = fit(page, b) else { continue }
                 var cost = match + (recent.last == id ? 1.2 : recent.contains(id) ? 0.25 : 0) + (after == 0 ? 0.5 : 0)
                 // The theme's own order is its rhythm: the page whose turn it is costs least.
-                cost += 0.12 * Double((order - shown % theme.pages.count + theme.pages.count) % theme.pages.count)
+                cost += 0.12 * Double((order - (start + shown) % theme.pages.count + theme.pages.count) % theme.pages.count)
                 if best == nil || cost < best!.cost { best = (id, page, cost) }
             }
             guard let choice = best else {
@@ -149,6 +166,8 @@ public struct ThemeLibrary: Sendable {
             recent = Array((recent + [choice.id]).suffix(3)); shown += 1
         }
     }
+
+    private func facts(_ b: Board) -> StoryFacts { b.story.facts }
 
     /// The average cost of putting the next photos into a page's slots, biggest slot first. Nil when a slot runs
     /// across a swipe and no waiting photo can, because half a double page is worse than none.

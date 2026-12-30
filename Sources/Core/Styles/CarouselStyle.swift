@@ -19,6 +19,15 @@ public struct CarouselStyle: Sendable, Identifiable {
     let layout: @Sendable (inout Board) -> Void
 
     public func compose(_ story: StyleStory) -> CanvasDocument {
+        // Looks made together differ in more than their paint: each has its own opening photo and its own words.
+        var story = story
+        let place = StyleLibrary.position(of: id) ?? 0
+        if !story.keepOrder, story.covers.count > 1 { story.open(on: story.covers[(Int(story.seed % 1009) + place) % story.covers.count]) }
+        // A place on the cover belongs over a photo taken there.
+        let opener = story.photos.first?.town
+        let titles = story.facts.titles.filter { $0.count <= 18 && !($0 == story.facts.place && opener.map { !$0.isEmpty && !(story.facts.place ?? "").contains($0) } == true && story.facts.towns.contains { story.facts.place?.contains($0) == true }) }
+        story.facts.headline = titles.isEmpty ? nil : titles[(Int((story.seed >> 20) % 1013) + place) % titles.count]
+        story.facts.seed = story.seed ^ SeededRandom.seed(id)
         var board = Board(story.trimmed(to: most), style: id)
         layout(&board)
         return board.document(style: id)
@@ -26,7 +35,7 @@ public struct CarouselStyle: Sendable, Identifiable {
 }
 
 public enum StyleLibrary {
-    public static let version = "styles-3"
+    public static let version = "styles-4"
     private static let coded: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
         cameraRoll, ticketStub, sundayPaper, riso,
@@ -36,6 +45,7 @@ public enum StyleLibrary {
         let library = ThemeLibrary.current, taken = Set(coded.map(\.id))
         return (coded + library.styles.filter { !taken.contains($0.id) }).filter { !library.retired.contains($0.id) }
     }
+    static func position(of id: String) -> Int? { all.firstIndex { $0.id == id } }
     public static func style(_ id: String) -> CarouselStyle? { all.first { $0.id == id } }
 
     /// Every look this story can carry, laid out and ready to render, best first. With an exact set, only looks
@@ -53,8 +63,9 @@ public enum StyleLibrary {
     public static func ranked(for story: StyleStory) -> [CarouselStyle] {
         var scored: [(order: Int, style: CarouselStyle, score: Double)] = []
         for (order, style) in all.enumerated() where story.photos.count >= style.least {
-            let score = style.suits(story)
-            if score > 0 { scored.append((order, style, score)) }
+            // A little luck, so the first look offered is not always the same one.
+            let score = style.suits(story), luck = Double(SeededRandom.seed(style.id, String(story.seed)) % 1000) / 1000 * 0.12
+            if score > 0 { scored.append((order, style, score + luck)) }
         }
         // Best first, but each mood gets heard before any speaks twice in a row.
         var out: [CarouselStyle] = [], heard: [CarouselStyle.Tone: Int] = [:]

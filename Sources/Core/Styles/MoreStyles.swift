@@ -322,7 +322,7 @@ extension StyleLibrary {
         let stubTop = stubY + 26
         let serial = String(format: "%05d", max(1, facts.rollCount))
         b.art("barcode", Box(x: m, y: stubTop + 12, w: 300, h: 148), text: serial, counts: true)
-        field(&b, label: "TOWN", value: (coverPhoto?.town ?? facts.towns.first ?? facts.title).uppercased(), x: m + 332, y: stubTop + 14, w: 330)
+        field(&b, label: "NOTE", value: (coverPhoto?.town ?? facts.towns.first ?? facts.title).uppercased(), x: m + 332, y: stubTop + 14, w: 330)
         field(&b, label: "DAYS", value: facts.days.count > 1 ? "\(facts.days.count) DAYS" : (coverDay?.weekday.uppercased() ?? "01"), x: m + 332, y: stubTop + 98, w: 330)
         b.art("stubstamp", Box(x: W - m - 262, y: stubTop + 34, w: 224, h: 118), rotation: -6, text: "\(facts.title)|NO. \(serial)", tint: accents[1], counts: true)
         _ = b.newDay(coverPhoto)
@@ -436,7 +436,7 @@ extension StyleLibrary {
             let ref = placed.first ?? peek
             let refDay = facts.day(ref.day) ?? day
             let stubCol = (W - 2 * m - 236) / 2
-            field(&b, label: "TOWN", value: (ref.town ?? refDay?.town ?? facts.title).uppercased(), x: x + m, y: stubTop + 14, w: stubCol - 12)
+            field(&b, label: "NOTE", value: (ref.town ?? refDay?.town ?? facts.title).uppercased(), x: x + m, y: stubTop + 14, w: stubCol - 12)
             field(&b, label: "DATE", value: (refDay?.short ?? facts.shortMonth ?? "—").uppercased(), x: x + m + stubCol, y: stubTop + 14, w: stubCol - 12)
             field(&b, label: "TIME", value: (ref.clock ?? StoryFacts.clock(refDay?.first) ?? "—").uppercased(), x: x + m, y: stubTop + 102, w: stubCol - 12)
             let dayCount = refDay.map { "\($0.photoCount) PHOTOS" } ?? "\(facts.rollCount) PHOTOS"
@@ -596,7 +596,7 @@ extension StyleLibrary {
 
             func folio(_ b: inout Board, _ sx: Double, _ num: Int) {
                 b.line("THE SUNDAY PAPER", font: "font-playfairdisplay@800", Box(x: sx + m, y: 34, w: 380, h: 30), colour: ink, align: "left", size: 22)
-                b.line(facts.title.uppercased(), font: "font-inter@600", Box(x: sx + W / 2 - 180, y: 36, w: 360, h: 26), colour: muted, size: 17, tracking: 3)
+                b.line((facts.month ?? "").uppercased(), font: "font-inter@600", Box(x: sx + W / 2 - 180, y: 36, w: 360, h: 26), colour: muted, size: 17, tracking: 3)
                 b.line("PAGE \(num)", font: "font-inter@700", Box(x: sx + W - m - 220, y: 36, w: 220, h: 26), colour: ink, align: "right", size: 18, tracking: 2)
                 b.shape(Box(x: sx + m, y: 72, w: W - 2 * m, h: 2), ink)
             }

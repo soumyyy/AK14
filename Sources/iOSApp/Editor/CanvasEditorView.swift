@@ -42,6 +42,7 @@ struct CanvasEditorView: View {
             set: { newPage in
                 guard newPage != model.visibleSlide else { return }
                 model.visibleSlide = newPage
+                model.drawNext(newPage)
                 model.selectedLayerID = nil
                 transformPreview = nil
                 cropSession = nil
@@ -408,6 +409,7 @@ struct CanvasEditorView: View {
                     newText = ""
                     textSheet = TextSheet(layerID: nil)
                 }
+                if model.canRemix { toolButton("Remix", systemImage: "shuffle") { model.remix() } }
                 toolButton("Sticker", systemImage: "face.smiling") { showStickerSheet = true }
                 toolButton("Adjust photos", systemImage: "slider.horizontal.3") {
                     if let photo = model.document.layers(onSlide: model.visibleSlide).first(where: { $0.kind == .photo }) {
