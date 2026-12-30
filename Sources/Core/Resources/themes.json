@@ -1,6 +1,6 @@
 {
  "version": 1,
- "edition": 2,
+ "edition": 3,
  "pages": {
   "cover-full": {
    "slots": [
@@ -1861,6 +1861,22 @@
    "span": 1,
    "cover": false,
    "closer": false
+  },
+  "bare": {
+   "slots": [
+    {
+     "box": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   ],
+   "texts": [],
+   "span": 1,
+   "cover": true,
+   "closer": true
   }
  },
  "themes": [
@@ -2444,6 +2460,30 @@
     "cover-bracket",
     "cover-inset"
    ]
+  },
+  {
+   "id": "just-photos",
+   "name": "Just Photos",
+   "blurb": "No words, no design. Your best frames, edge to edge, in the right order.",
+   "tone": "quiet",
+   "ground": "flat:111111",
+   "ink": "#FFFFFF",
+   "accent": "#FFFFFF",
+   "muted": "#CCCCCC",
+   "fonts": {
+    "display": "font-instrumentserif",
+    "script": "font-instrumentserif-italic",
+    "text": "font-inter@500",
+    "mono": "font-jetbrainsmono@400"
+   },
+   "cover": "bare",
+   "pages": [
+    "bare"
+   ],
+   "closer": "bare",
+   "overlay": "#FFFFFF",
+   "most": 10,
+   "suits": 0.6
   }
  ]
 }

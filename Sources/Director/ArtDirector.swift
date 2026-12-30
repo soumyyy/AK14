@@ -96,7 +96,7 @@ public struct ArtDirector: Sendable {
 
         // 1. Triage
         log("Building the story… triaging \(input.shortlist.count) photos")
-        out.triage = await triage(input, &out)
+        out.triage = await triage(input.shortlist, hint: input.storyHint, label: input.storyLabel, span: input.dateSpan, &out)
         // 2. Planning pool
         out.pool = input.selectPool(out.triage)
         let flagged = Set(out.triage.filter { !$0.value.safety.isEmpty || $0.value.peopleComeOutBadly }.keys)
@@ -465,10 +465,19 @@ public struct ArtDirector: Sendable {
 
     // MARK: - Steps
 
-    private func triage(_ input: DirectorInput, _ out: inout DirectorOutput) async -> [AssetID: TriageScore] {
+    /// Says how good each photo is, and nothing more: which to use and how to lay them out is decided on the device.
+    public static func score(_ cards: [CandidateCard], client: ResponsesClient, label: String, dateSpan: String, brief: String?) async -> DirectorOutput {
+        var out = DirectorOutput()
+        guard let pack = try? StylePackLoader.load() else { return out }
+        out.triage = await ArtDirector(client: client, stylePack: pack).triage(cards, hint: brief, label: label, span: dateSpan, &out)
+        out.status = out.triage.isEmpty ? "failed: no scores" : "ok"
+        return out
+    }
+
+    private func triage(_ shortlist: [CandidateCard], hint: String?, label: String, span: String, _ out: inout DirectorOutput) async -> [AssetID: TriageScore] {
         guard let prompt = load("triage.system", &out) else { return [:] }
         var result: [AssetID: TriageScore] = [:]
-        var pending = input.shortlist.filter { $0.triageJPEG != nil }
+        var pending = shortlist.filter { $0.triageJPEG != nil }
         // One call holds at most this many photos, so a long list is answered in full. Triage v7's
         // two extra fields ran 100-photo replies past 5,000 tokens (2026-11-12).
         let batchSize = 60
@@ -477,8 +486,8 @@ public struct ArtDirector: Sendable {
           for start in stride(from: 0, to: waiting.count, by: batchSize) {
             let pending = Array(waiting[start..<min(start + batchSize, waiting.count)])
             var content: [ContentPart] = []
-            if let hint = input.storyHint { content.append(.text("The owner describes this post as: \"\(hint)\". Treat it as the primary brief: what the post is about, who and what matters, and anything they want left out.")) }
-            content.append(.text("Event: \(input.storyLabel) (\(input.dateSpan)). \(pending.count) candidate photos follow."))
+            if let hint { content.append(.text("The owner describes this post as: \"\(hint)\". Treat it as the primary brief: what the post is about, who and what matters, and anything they want left out.")) }
+            content.append(.text("Event: \(label) (\(span)). \(pending.count) candidate photos follow."))
             for c in pending {
                 content.append(.text("id \(c.assetID.rawValue): \(c.summary)"))
                 content.append(.image(jpeg: c.triageJPEG!, assetID: c.assetID, detail: "low"))
@@ -493,7 +502,7 @@ public struct ArtDirector: Sendable {
                 result[item.id] = TriageScore(emotionalValue: item.emotionalValue, imperfection: item.imperfection,
                                               safety: item.safety, tags: item.tags, confidence: item.confidence,
                                               people: item.people, visualValue: item.visualValue,
-                                              onBrief: input.storyHint == nil ? nil : item.onBrief)
+                                              onBrief: hint == nil ? nil : item.onBrief)
             }
           }
           pending = pending.filter { result[$0.assetID] == nil }

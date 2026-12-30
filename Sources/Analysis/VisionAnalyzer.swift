@@ -7,7 +7,7 @@ import Vision
 /// Extracts local features from an analysis-tier thumbnail. Each Vision request is isolated:
 /// a failure is recorded in `failures` and the remaining features are still produced.
 public struct VisionAnalyzer: PhotoAnalyzing {
-    public static let version = "vision-5"
+    public static let version = "vision-7"
     public let cacheRoot: URL
 
     public init(cacheRoot: URL) { self.cacheRoot = cacheRoot }
@@ -85,6 +85,14 @@ public struct VisionAnalyzer: PhotoAnalyzing {
                 .map { SceneLabel(identifier: $0.identifier, confidence: Double($0.confidence)) }
         } catch { f.failures[FeatureName.classification.rawValue] = "\(error)" }
 
+        do {
+            var request = RecognizeTextRequest()
+            request.recognitionLevel = .accurate; request.usesLanguageCorrection = false
+            let lines = try await handler.perform(request)
+            f.textLines = lines.count
+            f.textArea = lines.reduce(0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
+        } catch { f.failures[FeatureName.text.rawValue] = "\(error)" }
+
         // No horizon is a normal answer (a portrait, a plate of food), not a failure.
         if let horizon = try? await handler.perform(DetectHorizonRequest()) {
             f.horizonDegrees = horizon.angle.converted(to: .degrees).value
@@ -95,6 +103,7 @@ public struct VisionAnalyzer: PhotoAnalyzing {
             f.darkFraction = stats.darkFraction
             f.sharpness = sharpness
             f.color = ImageStats.color(of: image)
+            f.tones = ImageStats.tones(of: image)
         } else {
             f.failures[FeatureName.luminance.rawValue] = "could not draw image"
         }

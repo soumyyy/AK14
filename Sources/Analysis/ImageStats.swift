@@ -32,6 +32,20 @@ public enum ImageStats {
         return (mean, dark)
     }
 
+    /// Mean luma of each cell of an 8×8 grid, row by row from the top left.
+    public static func tones(of image: CGImage) -> [Double]? {
+        let side = 8
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? pixels.map { (Double($0) / 255 * 1000).rounded() / 1000 } : nil
+    }
+
     /// Variance of a 3x3 Laplacian over a 256x256 gray downsample, divided by 1000 and clamped to 0...1.
     public static func sharpness(of image: CGImage) -> Double? {
         let side = 256

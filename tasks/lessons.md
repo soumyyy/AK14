@@ -110,3 +110,17 @@ and failed 20 tests. New behaviour gets a new role (`opener`).
 
 ## When a step may fail quietly, test that it can succeed (2026-12-30)
 - The director carries on without a refused step, so nobody saw the Worker refusing `edit`. When client and server each keep a list, add a test that compares the two.
+
+## A fallback must not undo a rule (2026-12-30)
+- "Fewer than eight good photos, so use everything" let screenshots, forwarded images and flagged photos back in. A preference could give way, but a rule gave way with it.
+- Rule: keep "should not be there" apart from "not very good", and only relax the second. Tests must cover the case where little is left.
+
+## A preference is not a promise (2026-12-30)
+- Crops were scored, so a landscape still became a portrait whenever nothing else was waiting. What the owner would call wrong belongs in the one function every look goes through (`Board.photo`), not in each look's choices.
+
+## Do not fill silence (2026-12-30)
+- Invented captions, and a time where a worn-out weekday had been, read as random text. If no fact fits, print nothing.
+
+## Run a flaky test on the last commit before blaming the change (2026-12-30)
+- One session test was seeded by the run's ID, which holds the time. It failed 4 of 6 times before this work too.
+

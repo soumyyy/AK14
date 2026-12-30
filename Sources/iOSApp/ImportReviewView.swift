@@ -48,9 +48,7 @@ final class ImportReviewModel {
     var selectedOptionID: String?
     var isGenerating = false
     var isSaving = false
-    var isEditingOption = false
     var successfulSaves = 0
-    var storyEditors: [URL: StoryEditingService] = [:]
     private var interactionRecorders: [URL: InteractionRecorder] = [:]
     private var presentedRuns: Set<URL> = []
     private var handedOffRuns: Set<URL> = []
@@ -74,13 +72,10 @@ final class ImportReviewModel {
     var workerBaseURL = UserDefaults.standard.string(forKey: "ak14.workerBaseURL") ?? defaultWorkerURL
     var workerInviteToken = WorkerInviteToken.load() ?? ""
     let injectedClient: ResponsesClient?
-    let injectedStylePackProvider: (@Sendable () async throws -> LoadedStylePack)?
 
-    init(client: ResponsesClient? = nil,
-         stylePackProvider: (@Sendable () async throws -> LoadedStylePack)? = nil) {
+    init(client: ResponsesClient? = nil) {
         StoryPipeline.cleanupStaleStaging()
         injectedClient = client
-        injectedStylePackProvider = stylePackProvider
     }
 
     func requestAccessAndLoad() async {
@@ -262,28 +257,23 @@ final class ImportReviewModel {
         failureMessage = nil
         retryImport = false
         do {
-            let endpoint = workerEndpoint
             let client = configuredResponsesClient
             let useModelAssistance = modelAssist && client != nil
-            let configProvider = useModelAssistance ? (injectedStylePackProvider ?? endpoint.map { url in
-                let configURL = url.appending(path: "v1/config")
-                return { try await StyleConfigClient.fetch(from: configURL) }
-            }) : nil
             progressMessage = "Preparing photos"
             let brief = storyHint.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             let briefChooses = brief != nil && !eventChosenByPerson && !exactSet && events.count > 1
-            let generated = try await StoryPipeline(responsesClient: client, stylePackProvider: configProvider)
+            let generated = try await StoryPipeline(responsesClient: client)
                 .run(folder: importedFolder, modelAssist: useModelAssistance, importDuration: importDuration,
                      eventAssetIDs: briefChooses ? nil
                         : selectedEventIndex.flatMap { selected in events.first { $0.index == selected }.map { Set($0.assetIDs) } },
                      storyHint: brief,
                      eventSegments: events, occasionResult: occasionSplitResult,
-                     exactSet: exactSet, keepOrder: keepOrder, briefChoosesOccasion: briefChooses) { [weak self] message in
+                     exactSet: exactSet, keepOrder: keepOrder) { [weak self] message in
                     Task { @MainActor in self?.progressMessage = message }
                 }
             options = generated
             retainedSourceFolders.formUnion(generated.map(\.sourceFolder))
-            selectedOptionID = generated.first { $0.id != "baseline" && $0.id != "plainDump" }?.id ?? generated.first?.id
+            selectedOptionID = generated.first?.id
             state = .ready
             progressMessage = "Options are ready."
             isGenerating = false
@@ -312,7 +302,7 @@ final class ImportReviewModel {
     }
 
     /// Saves exactly these rendered slides. `snapshot` names the document revision that produced them;
-    /// without one, the story editor's current state is recorded.
+    /// without one, only the export is recorded.
     func save(_ slides: [URL], for option: StoryOption, snapshot: String?) async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
@@ -322,10 +312,8 @@ final class ImportReviewModel {
         isSaving = true
         do {
             try await Self.performSave(slides)
-            let handoff: String?
-            if let snapshot { handoff = snapshot } else { handoff = try? await storyEditor(for: option).snapshotHandoff(for: option.id) }
             recorder(for: option).record("carousel_exported", conceptID: option.id,
-                                         after: ["\(slides.count) slides"] + (handoff.map { ["snapshot=\($0)"] } ?? []))
+                                         after: ["\(slides.count) slides"] + (snapshot.map { ["snapshot=\($0)"] } ?? []))
             handedOffRuns.insert(option.runDirectory.standardizedFileURL)
             let exportedRun = option.runDirectory
             Task.detached(priority: .utility) { StoryPipeline.learnTaste(from: exportedRun) }
@@ -352,50 +340,11 @@ final class ImportReviewModel {
         recorder(for: option).record("generation_abandoned")
     }
 
-    func shareCompleted(for option: StoryOption, activityType: UIActivity.ActivityType?, snapshot recorded: String? = nil) async {
+    func shareCompleted(for option: StoryOption, activityType: UIActivity.ActivityType?, snapshot: String? = nil) async {
         guard let activityType else { return }
-        let snapshot: String?
-        if let recorded { snapshot = recorded } else { snapshot = try? await storyEditor(for: option).snapshotHandoff(for: option.id) }
         recorder(for: option).record("carousel_shared", conceptID: option.id,
                                      after: [activityType.rawValue] + (snapshot.map { ["snapshot=\($0)"] } ?? []))
         handedOffRuns.insert(option.runDirectory.standardizedFileURL)
-    }
-
-    func applyEdit(_ edit: PlanEdit, to optionID: String) async -> [URL]? {
-        guard let index = options.firstIndex(where: { $0.id == optionID }) else { return nil }
-        let option = options[index]
-        isEditingOption = true
-        defer { isEditingOption = false }
-        do {
-            let editor = try storyEditor(for: option)
-            let slides = try await editor.apply(edit, to: option.id)
-            options[index] = StoryOption(id: option.id, title: option.title, slides: slides,
-                                         stylePackPin: option.stylePackPin, generationMode: option.generationMode,
-                                         runDirectory: option.runDirectory, sourceFolder: option.sourceFolder,
-                                         modelAssistRequested: option.modelAssistRequested, blurb: option.blurb, tone: option.tone)
-            return slides
-        } catch {
-            state = .failed("Could not update this option: \(error.localizedDescription)")
-            return nil
-        }
-    }
-
-    func planForOption(_ optionID: String) async -> CarouselPlan? {
-        guard let option = options.first(where: { $0.id == optionID }) else { return nil }
-        do { return try await storyEditor(for: option).plan(for: option.id) }
-        catch {
-            state = .failed("Could not open slide editing: \(error.localizedDescription)")
-            return nil
-        }
-    }
-
-    private func storyEditor(for option: StoryOption) throws -> StoryEditingService {
-        let runDirectory = option.runDirectory.standardizedFileURL
-        if let cached = storyEditors[runDirectory] { return cached }
-        let editor = try StoryEditingService(runDirectory: runDirectory, sourceFolder: option.sourceFolder,
-                                             interactionRecorder: recorder(for: option))
-        storyEditors[runDirectory] = editor
-        return editor
     }
 
     private func recorder(for option: StoryOption) -> InteractionRecorder {
@@ -491,9 +440,8 @@ struct ImportReviewView: View {
 
     private let columns = [GridItem(.adaptive(minimum: 120), spacing: 2)]
 
-    init(client: ResponsesClient? = nil,
-         stylePackProvider: (@Sendable () async throws -> LoadedStylePack)? = nil) {
-        _model = State(initialValue: ImportReviewModel(client: client, stylePackProvider: stylePackProvider))
+    init(client: ResponsesClient? = nil) {
+        _model = State(initialValue: ImportReviewModel(client: client))
     }
 
     var body: some View {
@@ -1435,8 +1383,6 @@ private struct OptionsReviewStage: View {
     @State private var sharePresented = false
     @State private var shareExport: (editor: EditorModel, document: CanvasDocument, revision: Int)?
     @State private var retryingGeneration = false
-    /// Nil shows every look, best first.
-    @State private var tone: CarouselStyle.Tone?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var option: StoryOption? { model.selectedOption }
@@ -1512,9 +1458,7 @@ private struct OptionsReviewStage: View {
             if let option {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.title).font(.title3.weight(.semibold)).foregroundStyle(AK14Palette.ink)
-                    if let blurb = option.blurb {
-                        Text(blurb).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
-                    }
+                    Text(option.blurb).font(.footnote).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -1522,7 +1466,6 @@ private struct OptionsReviewStage: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("selectedStyle")
             }
-            tonePicker.padding(.bottom, 6)
             optionPicker.padding(.bottom, 8)
             if showFallbackBanner { fallbackBanner }
         }
@@ -1544,7 +1487,7 @@ private struct OptionsReviewStage: View {
 
     private var fallbackBanner: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("AI planning unavailable — this is a photos-only draft.")
+            Text("AI photo scoring did not respond. These photos were chosen on your phone.")
                 .font(.footnote)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1574,43 +1517,12 @@ private struct OptionsReviewStage: View {
         }
     }
 
-    private var shownOptions: [StoryOption] { model.options.filter { tone == nil || $0.tone == tone } }
-
-    /// Browse by mood. Choosing one opens its best look.
-    private var tonePicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                let tones = CarouselStyle.Tone.allCases.filter { t in model.options.contains { $0.tone == t } }
-                toneChip("For you", nil)
-                ForEach(tones, id: \.self) { toneChip($0.rawValue.prefix(1).uppercased() + $0.rawValue.dropFirst(), $0) }
-            }
-            .padding(.horizontal, 20)
-        }
-        .scrollIndicators(.hidden)
-    }
-    private func toneChip(_ title: String, _ value: CarouselStyle.Tone?) -> some View {
-        let selected = tone == value
-        return Button {
-            tone = value
-            if let first = shownOptions.first, !shownOptions.contains(where: { $0.id == model.selectedOptionID }) { model.selectOption(first) }
-        } label: {
-            Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? AK14Palette.canvas : AK14Palette.ink)
-                .padding(.horizontal, 13).frame(height: 34)
-                .background(selected ? AK14Palette.ink : AK14Palette.surface, in: Capsule())
-                .frame(minHeight: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(exportBusy || retryingGeneration)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
     /// Every look as its own cover, made from these photos.
     private var optionPicker: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(shownOptions.enumerated()), id: \.element.id) { index, candidate in
+                    ForEach(Array(model.options.enumerated()), id: \.element.id) { index, candidate in
                         optionCover(candidate, index: index).id(candidate.id)
                     }
                 }

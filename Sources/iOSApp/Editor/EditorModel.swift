@@ -43,25 +43,10 @@ final class EditorModel {
         let savedPath = "documents/\(option.id).json"
         let saved = try? store.read(CanvasDocument.self, from: savedPath)
         openedFromSavedDocument = saved != nil
-        let layouts = (try? store.read([ResolvedSlide].self, from: "layouts/\(option.id)/slides.json"))
-            ?? (0..<option.slides.count).compactMap { index in
-                try? store.read(ResolvedSlide.self, from: String(format: "layouts/%@/slide-%02d.json", option.id, index + 1))
-            }
-        guard saved != nil || (!layouts.isEmpty && layouts.count == option.slides.count) else {
-            throw EditorFailure.missingDocument
-        }
-        let manifest = try? store.read(RunManifest.self, from: "manifest.json")
-        let aspect = manifest?.aspectRatio ?? .infer(from: records)
-        let runID = manifest?.runID ?? option.runDirectory.lastPathComponent
-        let seed = ComposerEngine.layoutSeed(runID: runID, id: option.id)
-        let carousel = ResolvedCarousel(id: option.id, aspect: aspect, seed: String(seed, radix: 16), resolverVersion: ResolvedCarousel.resolverVersion, slides: layouts)
-        let reconstructedBaseline = CanvasDocument(from: carousel, photos: photos)
-        baselineDocument = (try? store.read(CanvasDocument.self, from: "documents/originals/\(option.id).json")) ?? reconstructedBaseline
-        if let saved {
-            document = saved
-        } else {
-            document = baselineDocument
-        }
+        let original = try? store.read(CanvasDocument.self, from: "documents/originals/\(option.id).json")
+        guard let opened = saved ?? original else { throw EditorFailure.missingDocument }
+        document = opened
+        baselineDocument = original ?? opened
         previewURLs = alignedPipelineSlides(for: document.slideCount)
         if openedFromSavedDocument {
             let differing = slidesNeedingRender(comparedTo: baselineDocument)
@@ -78,20 +63,17 @@ final class EditorModel {
     var canRemix: Bool { document.isSingleStrip && story != nil && look != nil }
     private var look: CarouselStyle? { document.id.hasPrefix("style-") ? StyleLibrary.style(String(document.id.dropFirst(6))) : nil }
     func remix() {
-        guard var story, let look else { return }
-        // Two mixes can land on the same choices; ask again until something visible has changed.
-        for _ in 0..<6 {
-            story.seed = UInt64.random(in: 1...UInt64.max)
-            let next = look.compose(story)
-            guard next.slideCount > 0, next.layers.first(where: { $0.kind == .photo })?.assetID != document.layers.first(where: { $0.kind == .photo })?.assetID
-                || next.slideBackgrounds.first != document.slideBackgrounds.first else { continue }
-            selectedLayerID = nil
-            visibleSlide = 0
-            change("look_remixed", structural: true) { $0 = next }
-            previewURLs = alignedPipelineSlides(for: next.slideCount)
-            requestPreview(slides: Set(0..<next.slideCount), prioritySlide: 0)
+        guard let story, let look else { return }
+        let seeds = (0..<10).map { _ in UInt64.random(in: 1...UInt64.max) }
+        guard let next = StyleLibrary.remix(look, story: story, from: document, seeds: seeds) else {
+            alert = "These photos only fit this look one way. Try another look."
             return
         }
+        selectedLayerID = nil
+        visibleSlide = 0
+        change("look_remixed", structural: true) { $0 = next }
+        previewURLs = alignedPipelineSlides(for: next.slideCount)
+        requestPreview(slides: Set(0..<next.slideCount), prioritySlide: 0)
     }
 
     /// Fragments of a photo split across slides must stay put; whole objects may go anywhere.
@@ -316,7 +298,7 @@ final class EditorModel {
             func reorder<T>(_ values: inout [T]) {
                 guard values.indices.contains(source) else { return }
                 let item = values.remove(at: source)
-                if values.indices.contains(destination) { values.insert(item, at: destination) }
+                values.insert(item, at: min(destination, values.count))
             }
             reorder(&doc.slideBackgrounds); reorder(&doc.slideGrain); reorder(&doc.slideFilmEdges)
         }

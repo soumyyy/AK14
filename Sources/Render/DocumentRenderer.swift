@@ -136,7 +136,7 @@ public struct DocumentRenderer: Sendable {
                 }
                 if l.mask == .cutout {
                     let edge = CGFloat(l.border) * short * CGFloat(img.width) / max(1, r.width)
-                    guard let subject = SubjectCutout.lift(img, edge: edge, key: "\(id.rawValue)-\(crop.x)-\(crop.y)-\(crop.width)") else {
+                    guard let subject = SubjectCutout.lift(img, edge: edge, key: "\(id.rawValue)-\(crop.x)-\(crop.y)-\(crop.width)-\(crop.height)-\(l.adjustments.map { "\($0)" } ?? "")") else {
                         ctx.restoreGState(); continue
                     }
                     if l.shadow { castShadow() }

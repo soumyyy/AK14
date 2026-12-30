@@ -35,10 +35,10 @@ public struct CarouselStyle: Sendable, Identifiable {
 }
 
 public enum StyleLibrary {
-    public static let version = "styles-4"
+    public static let version = "styles-5"
     private static let coded: [CarouselStyle] = [
         cutAndPaste, kraft, headline, theIssue, fieldNotes, dumpGrid, contactSheet, airMail, colourStory, photobooth, camcorder, galleryWall,
-        cameraRoll, ticketStub, sundayPaper, riso,
+        cameraRoll, ticketStub, sundayPaper, riso, everyPhoto,
     ]
     /// Coded looks and the current themes, without the ones that have been retired. A coded look keeps its id.
     public static var all: [CarouselStyle] {

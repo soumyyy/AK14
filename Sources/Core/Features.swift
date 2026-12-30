@@ -47,7 +47,7 @@ public struct SceneLabel: Codable, Sendable, Equatable {
 }
 
 public enum FeatureName: String, Codable, Sendable, CaseIterable {
-    case image, featurePrint, aesthetics, faces, humans, pose, saliency, classification, luminance
+    case image, featurePrint, aesthetics, faces, humans, pose, saliency, classification, luminance, text
 }
 
 /// Colour character of a photo, from a 32×32 sRGB downsample (used to group photos that look good together).
@@ -77,6 +77,10 @@ public struct PhotoFeatures: Codable, Sendable, Equatable {
     public var salientRegions: [UnitRect] = []
     /// Confidence >= 0.3, at most 10, sorted by confidence descending.
     public var labels: [SceneLabel] = []
+    /// Lines of readable text, and the share of the picture they take up.
+    public var textLines: Int?, textArea: Double?
+    /// How light the picture is, 0…1, on an 8×8 grid from the top left, so words over it can be told from it.
+    public var tones: [Double]?
     public var meanLuminance: Double?
     /// Fraction of pixels with luma < 0.06.
     public var darkFraction: Double?

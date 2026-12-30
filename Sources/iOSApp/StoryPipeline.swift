@@ -7,367 +7,166 @@ import Render
 struct StoryOption: Identifiable, Sendable {
     let id: String
     let title: String
-    let slides: [URL]
-    let stylePackPin: StylePackPin
+    var slides: [URL]
     let generationMode: GenerationMode
-    let runDirectory: URL
+    var runDirectory: URL
     let sourceFolder: URL
-    /// True when the run attempted model-assisted planning (the caller asked for it and a client was
-    /// configured). Combined with `generationMode == .photosOnly`, this means the AI produced nothing
-    /// usable — the fallback banner shows only in that case, not when the owner simply left AI off.
-    var modelAssistRequested: Bool = false
-    /// One line on the look, for options made by the style library.
-    var blurb: String?
-    var tone: CarouselStyle.Tone?
+    /// True when AI was asked to score the photos. With `generationMode == .photosOnly` it did not answer, and the
+    /// options screen says so; someone who left AI off is not told anything.
+    var modelAssistRequested = false
+    /// One line on the look.
+    let blurb: String
 
     enum GenerationMode: String, Codable, Sendable { case photosOnly, modelDirected }
 }
 
-/// Mobile orchestration around the same local analysis, reduction, composition and render stages as the CLI.
-/// A ResponsesClient is injected by the app when available; it is never created from an embedded credential.
+/// Runs `StoryEngine` on an import: analyse the photos, optionally ask a model how good each one is, make the looks
+/// and draw their covers. A ResponsesClient is injected by the app; it is never created from an embedded credential.
 struct StoryPipeline: Sendable {
     let responsesClient: ResponsesClient?
-    let stylePackProvider: (@Sendable () async throws -> LoadedStylePack)?
-
-    init(responsesClient: ResponsesClient? = nil,
-         stylePackProvider: (@Sendable () async throws -> LoadedStylePack)? = nil) {
-        self.responsesClient = responsesClient
-        self.stylePackProvider = stylePackProvider
-    }
+    init(responsesClient: ResponsesClient? = nil) { self.responsesClient = responsesClient }
 
     func run(folder: URL, modelAssist: Bool, importDuration: Double = 0,
              eventAssetIDs: Set<AssetID>? = nil, storyHint: String? = nil,
              eventSegments: [EventSegment]? = nil,
              occasionResult: OccasionSplitter.Result? = nil,
-             exactSet: Bool = false, keepOrder: Bool = false, briefChoosesOccasion: Bool = false,
+             exactSet: Bool = false, keepOrder: Bool = false,
              progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> [StoryOption] {
         let clock = ContinuousClock()
         var timings: [StageTiming] = []
         if let occasionResult { timings.append(StageTiming(stage: "occasion_split", seconds: occasionResult.call.latencySeconds)) }
         var stageStart = clock.now
+        func finish(_ stage: String, extra: Double = 0) {
+            timings.append(StageTiming(stage: stage, seconds: extra + (clock.now - stageStart).seconds)); stageStart = clock.now
+        }
         let ingest = try await FolderIngester().ingest(folder: folder, options: IngestOptions())
-        timings.append(StageTiming(stage: "import", seconds: importDuration + (clock.now - stageStart).seconds))
-        guard !ingest.photos.isEmpty else { throw PipelineFailure.noPhotos }
+        finish("import", extra: importDuration)
         let events = exactSet ? [] : (eventSegments ?? EventSegmenter.segment(ingest.photos))
-        let chosenEvent = eventAssetIDs.flatMap { ids in events.first { Set($0.assetIDs) == ids }?.index }
-        // FolderIngester intentionally returns a stable identity-sorted result. For an explicit
-        // keep-order request, recover the caller's sequence from the ordered import filenames
-        // (the Share Extension writes photo-0000, photo-0001, … in selection order).
-        let orderedExactPhotos = exactSet && keepOrder
-            ? ingest.photos.sorted {
-                ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "")
-            }
-            : ingest.photos
-        let photos = exactSet ? orderedExactPhotos : (eventAssetIDs.map { ids in ingest.photos.filter { ids.contains($0.assetID) } } ?? ingest.photos)
+        // Imports are named photo-0000, photo-0001, … in the order they were chosen.
+        let photos = exactSet ? ingest.photos.sorted { ($0.sourceRelativePaths.first ?? "") < ($1.sourceRelativePaths.first ?? "") }
+            : ingest.photos.filter { eventAssetIDs?.contains($0.assetID) ?? true }
         guard !photos.isEmpty else { throw PipelineFailure.noPhotos }
         let photoByID = Dictionary(uniqueKeysWithValues: photos.map { ($0.assetID, $0) })
         let support = try Self.applicationSupport()
         let cacheRoot = support.appending(path: "analysis-cache", directoryHint: .isDirectory)
         let thumbnailer = Thumbnailer(cacheRoot: cacheRoot)
-        progress("Preparing photo thumbnails · 0 of \(photos.count)")
-        var analysisURLs: [(PhotoRecord, URL)] = []
-        for (offset, photo) in photos.enumerated() {
-            try Task.checkCancellation()
-            let source = folder.appending(path: photo.sourceRelativePaths[0])
-            let thumbnail = try thumbnailer.thumbnail(sha: photo.contentSHA256, source: source, tier: .analysis)
-            analysisURLs.append((photo, thumbnail))
-            progress("Preparing photo thumbnails · \(offset + 1) of \(photos.count)")
-        }
-        stageStart = clock.now
-        let analyzer = VisionAnalyzer(cacheRoot: cacheRoot)
-        progress("Analyzing photos on device · 0 of \(analysisURLs.count)")
-        let analysisProgress = StageProgress()
-        let totalAnalysis = analysisURLs.count
-        let featuresList = await analysisURLs.asyncMap(limit: 3) { pair in
-            let features = await analyzer.analyze(pair.0, thumbnailURL: pair.1)
-            let completed = await analysisProgress.advance()
-            progress("Analyzing photos on device · \(completed) of \(totalAnalysis)")
-            return features
-        }
-        try Task.checkCancellation()
-        timings.append(StageTiming(stage: "analysis", seconds: (clock.now - stageStart).seconds))
-        stageStart = clock.now
-        let features = Dictionary(uniqueKeysWithValues: featuresList.map { ($0.assetID, $0) })
-        let index = FeaturePrintIndex(cacheRoot: cacheRoot, features: features)
-        // What this person kept and cut in earlier carousels leans the shortlist toward their taste.
-        var reductionConfig = ReductionConfig()
-        let taste = TasteProfile.load(Self.tasteProfileURL(support))
-        if !taste.isEmpty { reductionConfig.taste = taste }
-        var reduction = ReductionResult.reduce(photos: photos, features: features, distance: index.distance, config: reductionConfig)
-        if exactSet {
-            let ranked = Dictionary(uniqueKeysWithValues: reduction.ranked.map { ($0.assetID, $0) })
-            reduction.shortlist = photos.compactMap { ranked[$0.assetID] }
-        }
-        guard exactSet || !reduction.shortlist.isEmpty else { throw PipelineFailure.noUsablePhotos }
-        timings.append(StageTiming(stage: "reduction", seconds: (clock.now - stageStart).seconds))
 
-        let loadedStylePack = try await stylePackProvider?()
-        let stylePack = try loadedStylePack?.stylePack ?? StylePackLoader.load()
-        let stylePackPin = loadedStylePack?.pin ?? StylePackPin(id: stylePack.id, version: stylePack.version)
-        let aspect = CarouselAspect.infer(from: photos)
+        // 1. Look at every photo, on the device. One seen before is not looked at again.
+        let analyzer = VisionAnalyzer(cacheRoot: cacheRoot)
+        let seen = AnalysisCache(root: cacheRoot, analyzerVersion: "\(VisionAnalyzer.version)+\(Thumbnailer.version)")
+        let counter = StageProgress(), total = photos.count
+        progress("Looking at your photos · 0 of \(total)")
+        let analysed = await photos.asyncMap(limit: 3) { photo -> PhotoFeatures? in
+            guard !Task.isCancelled else { return nil }
+            var features = seen.load(sha: photo.contentSHA256)
+            if features == nil, let thumbnail = try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: folder.appending(path: photo.sourceRelativePaths[0]), tier: .analysis) {
+                features = await analyzer.analyze(photo, thumbnailURL: thumbnail)
+                if let features, features.failures.isEmpty { try? seen.store(features, sha: photo.contentSHA256) }
+            }
+            progress("Looking at your photos · \(await counter.advance()) of \(total)")
+            return features
+        }.compactMap { $0 }
+        try Task.checkCancellation()
+        finish("analysis")
+
+        // 2. Keep the photos somebody took and find the moments in them.
+        let features = Dictionary(uniqueKeysWithValues: analysed.map { ($0.assetID, $0) })
+        let index = FeaturePrintIndex(cacheRoot: cacheRoot, features: features)
         let runID = RunID.make(now: Date())
+        var options = StoryEngine.Options()
+        options.exact = exactSet; options.keepOrder = keepOrder
+        options.seed = SeededRandom.seed(runID, "styles")
+        // What this person kept and cut in earlier carousels leans the choice toward their taste.
+        let taste = TasteProfile.load(Self.tasteProfileURL(support))
+        if !taste.isEmpty { options.reduction.taste = taste }
+        var engine = StoryEngine(photos: photos, features: features, options: options, distance: index.distance)
+        finish("reduction")
+
+        // 3. Ask a model how good each photo is, when AI is on. The looks are made either way.
+        var warnings: [String] = [], calls = occasionResult.map { [$0.call] } ?? [], scored = false
+        let asksModel = modelAssist && responsesClient != nil && !engine.toScore.isEmpty
+        if asksModel, let client = responsesClient {
+            progress("Choosing the best photos…")
+            let ids = engine.toScore, dates = ids.compactMap { photoByID[$0]?.metadata.capturedAt }
+            let days = dates.min().flatMap { first in dates.max().map { Int($0.timeIntervalSince(first) / 86_400) + 1 } }
+            let cards = ids.compactMap { id -> CandidateCard? in
+                guard let photo = photoByID[id], let url = try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: folder.appending(path: photo.sourceRelativePaths[0]), tier: .triage) else { return nil }
+                return CandidateCard(assetID: id, summary: Self.summary(photo, features[id], from: dates.min()), capturedAt: photo.metadata.capturedAt,
+                                     triageJPEG: try? Data(contentsOf: url), planningJPEG: nil)
+            }
+            let output = await ArtDirector.score(cards, client: client, label: "a personal event", dateSpan: days.map { $0 == 1 ? "a single day" : "\($0) days" } ?? "duration unknown", brief: storyHint)
+            try Task.checkCancellation()
+            engine.apply(output.triage)
+            scored = !output.triage.isEmpty; calls += output.calls; warnings += output.warnings
+            finish("director")
+        }
+
+        // 4. Tell the story, lay it out in every look, and let the judge choose which to show.
+        progress("Designing your carousels…")
+        let story = engine.story(), looks = engine.looks(for: story)
+        guard !looks.isEmpty else { throw PipelineFailure.nothingFits(photos.count) }
+        finish("styles")
+
         let runsRoot = support.appending(path: "runs", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: runsRoot, withIntermediateDirectories: true)
-        let stagingRoot = runsRoot.appending(path: ".staging-\(runID)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: stagingRoot, withIntermediateDirectories: false)
-        let store = RunStore.open(stagingRoot)
-        let runRoot = stagingRoot
-        var completedRun = false
-        defer {
-            if !completedRun { try? FileManager.default.removeItem(at: runRoot) }
-        }
-        var warnings: [String] = []
-        var plans: [CarouselPlan]
-        var presentationOrder: [String]
-        var visualDistances: [AssetPair: Double] = [:]
-        let generationMode: StoryOption.GenerationMode
-        // What the styles draw on: the model's scores and cover when there are any, the on-device ranking otherwise.
-        var styleRanking = reduction.ranked
-        var stylePreferred: Set<AssetID> = []
-        var styleCover: AssetID?
-        var providerCalls: [ProviderCallRecord] = occasionResult.map { [$0.call] } ?? []
-
-        let designedLibrary: DesignedSetLibrary?
-        do {
-            let loaded = try StylePackLoader.loadDesignedSets()
-            if let issue = loaded.validationError() {
-                warnings.append("Designed layouts unavailable: \(issue)")
-                designedLibrary = nil
-            } else { designedLibrary = loaded }
-        } catch {
-            warnings.append("Designed layouts unavailable: \(error.localizedDescription)")
-            designedLibrary = nil
-        }
-        // The app lays out photos only on pages AK14 drew. The imported catalogue stays out of what people post.
-        _ = designedLibrary
-        let vocabulary: [DesignedSet] = []
-        let pages = (try? StylePackLoader.loadDesignedSets(file: "authored-pages"))?.vocabulary(for: aspect) ?? []
-
-        stageStart = clock.now
-        if modelAssist, let client = responsesClient {
-            progress("Preparing a private photo summary for the model…")
-            let candidates = exactSet ? [] : reduction.triageCandidates(photos: photos, features: features,
-                                                                         everyMoment: modelAssist)
-            let candidateIDs = exactSet ? photos.map(\.assetID) : candidates.map(\.assetID)
-            async let triageURLsTask = thumbnailerURLs(candidateIDs, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
-                                                       tier: .triage, progressName: "Preparing triage thumbnails", progress: progress)
-            async let planningURLsTask = thumbnailerURLs(candidateIDs, photos: photoByID, folder: folder, thumbnailer: thumbnailer,
-                                                         tier: .planning, progressName: "Preparing planning thumbnails", progress: progress)
-            let (triageURLs, planningURLs) = try await (triageURLsTask, planningURLsTask)
-            let eventStart = candidateIDs.compactMap { photoByID[$0]?.metadata.capturedAt }.min()
-            let cards = candidateIDs.compactMap { id -> CandidateCard? in
-                guard let photo = photoByID[id] else { return nil }
-                let relativeDay: String
-                if let date = photo.metadata.capturedAt, let start = eventStart {
-                    relativeDay = "day \(max(1, Int(date.timeIntervalSince(start) / 86_400) + 1))"
-                } else { relativeDay = "day unknown" }
-                var summary = [photo.orientation.rawValue,
-                    ShapeClass.of(aspect: Double(photo.pixelWidth) / Double(max(photo.pixelHeight, 1))).rawValue,
-                    relativeDay]
-                if let labels = features[id]?.labels.prefix(3).map(\.identifier), !labels.isEmpty {
-                    summary.append(labels.joined(separator: ", "))
-                }
-                if let faces = features[id]?.faces, !faces.isEmpty {
-                    summary.append(faces.count == 1 ? "1 face" : "\(faces.count) faces")
-                }
-                let photoSummary = summary.joined(separator: " · ")
-                return CandidateCard(assetID: id, summary: photoSummary,
-                                     capturedAt: photo.metadata.capturedAt,
-                                     triageJPEG: triageURLs[id].flatMap { try? Data(contentsOf: $0) },
-                                     planningJPEG: planningURLs[id].flatMap { try? Data(contentsOf: $0) })
-            }
-            let poolCount = min(candidates.count, max(8, min(30, candidates.count / 2)))
-            let reductionConfig = reduction.config
-            let candidatePhotos = photoByID
-            let poolSelector: @Sendable ([AssetID: TriageScore]) -> [AssetID] = { triage in
-                if exactSet { return keepOrder ? photos.map(\.assetID) : candidateIDs }
-                return DiversitySelector.selectPlanningPool(ranked: candidates, triage: triage, target: poolCount,
-                                                     photos: candidatePhotos, features: features, distance: index.distance,
-                                                     config: reductionConfig).map(\.assetID)
-            }
-            let dateSpan: String
-            var spanDays: Int?
-            let dates = candidateIDs.compactMap { photoByID[$0]?.metadata.capturedAt }
-            if let first = dates.min(), let last = dates.max() {
-                let days = Int(last.timeIntervalSince(first) / 86_400) + 1
-                dateSpan = days == 1 ? "a single day" : "\(days) days"
-                spanDays = days
-            } else { dateSpan = "duration unknown" }
-            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
-                                             flagged: [], sequenceIntent: [:], stylePack: stylePack, maxSlides: nil,
-                                             exactSet: exactSet, keepOrder: keepOrder, storyHint: modelAssist ? storyHint : nil,
-                                             vocabulary: vocabulary, pages: pages)
-            context.visualDistances = index.distances(among: candidateIDs)
-            visualDistances = context.visualDistances
-            progress("Building options…")
-            var directorInput = DirectorInput(storyLabel: "a personal event", dateSpan: dateSpan, requestedSlides: nil,
-                              shortlist: cards, selectPool: poolSelector, composition: context, runID: runID,
-                              storyHint: modelAssist ? storyHint : nil,
-                              allowMultiEventRecap: !exactSet && eventSegments.map { $0.count > 1 } == true && eventAssetIDs == nil && !briefChoosesOccasion,
-                              exactSet: exactSet, keepOrder: keepOrder)
-            directorInput.days = spanDays
-            if exactSet { directorInput.maxPlanningImages = cards.count }
-            let output = await ArtDirector(client: client, stylePack: stylePack).direct(directorInput)
-            guard !output.plans.isEmpty else { throw PipelineFailure.directorProducedNoPlans }
-            providerCalls += output.calls
-            let adjusted = exactSet ? [] : CandidateRanker.applyTriage(candidates, triage: output.triage, config: reductionConfig)
-            let adjustedByID = Dictionary(uniqueKeysWithValues: adjusted.map { ($0.assetID, $0) })
-            reduction.planningPool = output.pool.compactMap { adjustedByID[$0] }
-            reduction.funnel.shortlisted = candidateIDs.count
-            reduction.funnel.triaged = output.triage.count
-            reduction.funnel.planningPool = output.pool.count
-            styleRanking = adjusted.isEmpty ? reduction.ranked : adjusted
-            stylePreferred = Set(output.pool)
-            styleCover = output.plans.first { !$0.isBaseline }?.slides.first?.photos.first?.assetID
-            plans = output.plans
-            presentationOrder = output.presentationOrder.isEmpty ? output.plans.map(\.id) : output.presentationOrder
-            warnings = output.warnings
-            let elapsed = (clock.now - stageStart).seconds
-            let modelSeconds = output.calls.reduce(0) { $0 + $1.latencySeconds }
-            timings.append(StageTiming(stage: "director", seconds: min(elapsed, modelSeconds)))
-            timings.append(StageTiming(stage: "composition", seconds: max(0, elapsed - modelSeconds)))
-            generationMode = output.plans.contains { !$0.isBaseline } ? .modelDirected : .photosOnly
-        } else {
-            progress("Composing local options…")
-            let exactRankedIDs = reduction.ranked.map(\.assetID)
-            let rankedThenRemaining = exactRankedIDs + photos.map(\.assetID).filter { !Set(exactRankedIDs).contains($0) }
-            let ordered = exactSet ? (keepOrder ? photos.map(\.assetID) : rankedThenRemaining)
-                : Array(reduction.shortlist.map(\.assetID).prefix(10))
-            let spine = SelectionSpine(orderedAssetIDs: ordered,
-                                       sequenceIntent: ordered.indices.map { index in
-                                           index == 0 ? .opener : index == ordered.count - 1 ? .closer : .build
-                                       },
-                                       rationale: [])
-            var context = CompositionContext(aspect: aspect, photos: photoByID, features: features, triage: [:],
-                                             flagged: [], sequenceIntent: Dictionary(uniqueKeysWithValues: zip(ordered, spine.sequenceIntent)),
-                                             stylePack: stylePack, maxSlides: nil, exactSet: exactSet, keepOrder: keepOrder,
-                                             vocabulary: vocabulary, pages: pages)
-            context.visualDistances = index.distances(among: ordered)
-            visualDistances = context.visualDistances
-            let set = ComposerEngine.composeSet(directions: [], spine: spine, context: context, runID: runID)
-            plans = set.plans
-            timings.append(StageTiming(stage: "director", seconds: 0))
-            timings.append(StageTiming(stage: "composition", seconds: (clock.now - stageStart).seconds))
-            presentationOrder = set.presentationOrder
-            warnings = set.warnings
-            generationMode = .photosOnly
-        }
-
+        let staging = runsRoot.appending(path: ".staging-\(runID)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        var completed = false
+        defer { if !completed { try? FileManager.default.removeItem(at: staging) } }
+        let store = RunStore.open(staging)
         try store.write(ingest.photos.map { $0.redactingLocation() }, to: "input-index.json")
-        try store.write(featuresList, to: "cache/features.json")
-        try store.write(reduction, to: "cache/reduction.json")
-        try store.write(VisualDistances.records(visualDistances), to: VisualDistances.file)
-        try store.write(stylePack, to: "style-pack.json")
-        try store.write(stylePackPin, to: "style-pack-pin.json")
-        try store.write(aspect, to: "aspect.json")
-        // Imports live under this app's Application Support; keep only the relative import ID in
-        // the run so its stored artifacts never expose a device-specific absolute path.
-        try store.writeText(folder.lastPathComponent, to: "source-import-id.txt")
-        try store.write(plans, to: "plans/options.json")
-        try store.write(presentationOrder, to: "plans/presentation-order.json")
-        if let occasionResult {
-            try store.write(JSONValue.object([("request", occasionResult.exchange.request),
-                                              ("response", occasionResult.exchange.response ?? .null)]),
-                            to: "llm/0-occasion-split.json")
-        }
-
-        stageStart = clock.now
-        progress("Laying out your styles…")
-        var request = StyleStoryBuilder.Request(photos: photos, features: features, ranked: styleRanking,
-                                                aspect: aspect == .square ? .portrait4x5 : aspect)
-        request.preferred = stylePreferred
-        request.cover = styleCover
-        request.keepOrder = exactSet && keepOrder
-        request.seed = SeededRandom.seed(runID, "styles")
-        if exactSet { request.exact = photos.map(\.assetID) }
-        let story = StyleStoryBuilder.build(request, distance: index.distance)
-        let looks = StyleLibrary.documents(for: story, exact: exactSet)
+        try store.write(analysed, to: "cache/features.json")
+        try store.write(engine.reduction, to: "cache/reduction.json")
         // Kept so a look can be laid out again, differently, from the editor.
         try store.write(story, to: StyleStory.file)
-        var styleSlides: [String: [URL]] = [:]
+        // Only the import's own ID: stored artifacts never hold a path on this device.
+        try store.writeText(folder.lastPathComponent, to: "source-import-id.txt")
+        if let occasionResult {
+            try store.write(JSONValue.object([("request", occasionResult.exchange.request), ("response", occasionResult.exchange.response ?? .null)]), to: "llm/0-occasion-split.json")
+        }
+
+        // 5. Draw the covers. The first look opens at once, so all of it is drafted; the others are drawn when opened.
+        let finalRoot = runsRoot.appending(path: runID, directoryHint: .isDirectory)
+        var made: [StoryOption] = []
         for (offset, look) in looks.enumerated() {
             try Task.checkCancellation()
             progress("Making your covers · \(offset + 1) of \(looks.count)")
             let id = look.document.id
-            // Covers are what gets browsed. The first look opens at once, so its other slides are drafted too; every
-            // other look starts as its bare pages and is drawn when someone opens it. Drafting all of them kept
-            // people waiting a minute for slides they never saw.
-            styleSlides[id] = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer, whole: offset == 0,
-                                                          directory: runRoot.appending(path: "slides/\(id)", directoryHint: .isDirectory))
+            let slides = try await Self.renderDrafts(look.document, photos: photoByID, folder: folder, thumbnailer: thumbnailer, whole: offset == 0,
+                                                     directory: staging.appending(path: "slides/\(id)", directoryHint: .isDirectory))
             try store.write(look.document, to: "documents/\(id).json")
             try store.write(look.document, to: "documents/originals/\(id).json")
+            made.append(StoryOption(id: id, title: look.style.name, slides: slides.map { finalRoot.appending(path: "slides/\(id)/\($0.lastPathComponent)") },
+                                    generationMode: scored ? .modelDirected : .photosOnly, runDirectory: finalRoot, sourceFolder: folder,
+                                    modelAssistRequested: asksModel, blurb: look.style.blurb))
         }
-        timings.append(StageTiming(stage: "styles", seconds: (clock.now - stageStart).seconds))
+        finish("render")
 
-        stageStart = clock.now
-        var byID: [String: [URL]] = [:]
-        var coverWords: [String: String] = [:]
-        for (optionIndex, plan) in plans.enumerated() {
-            try Task.checkCancellation()
-            progress("Rendering option \(optionIndex + 1) of \(plans.count) · \(plan.slides.count) slides")
-            let layout = LayoutContext(aspect: aspect, photos: photoByID, features: features, stylePack: stylePack,
-                                       seed: ComposerEngine.layoutSeed(runID: runID, id: plan.id),
-                                       vocabulary: plan.isBaseline ? [] : vocabulary,
-                                       pages: plan.isBaseline ? [] : pages, keepOrder: keepOrder)
-            let resolved = LayoutResolver.resolve(plan, context: layout)
-            let directory = runRoot.appending(path: "slides/\(plan.id)", directoryHint: .isDirectory)
-            let result = try CarouselRenderer().render(resolved, photos: photoByID, sourceFolder: folder,
-                                                       outputDirectory: directory)
-            guard result.failures.isEmpty, !result.names.isEmpty else { throw PipelineFailure.renderFailed(result.failures.joined(separator: "; ")) }
-            byID[plan.id] = result.names.map { directory.appending(path: $0) }
-            // An option is named by the words on its own cover, when it has any.
-            if let words = resolved.slides.first?.elements.first(where: { $0.kind == .text && $0.textRole == "title" })?.text,
-               !words.isEmpty {
-                coverWords[plan.id] = words.prefix(1).uppercased() + words.dropFirst().lowercased()
-            }
-            try store.write(resolved.slides, to: "layouts/\(plan.id)/slides.json")
-            var document = CanvasDocument(from: resolved, photos: photoByID)
-            document.recipeID = plan.recipeID
-            document.stylePackPin = stylePackPin.id
-            try store.write(document, to: "documents/\(plan.id).json")
-            try store.write(document, to: "documents/originals/\(plan.id).json")
-            progress("Rendered option \(optionIndex + 1) of \(plans.count)")
-        }
-        let attemptedModelAssist = modelAssist && responsesClient != nil
-        let styled = looks.compactMap { look -> StoryOption? in
-            guard let slides = styleSlides[look.document.id], !slides.isEmpty else { return nil }
-            return StoryOption(id: look.document.id, title: look.style.name, slides: slides, stylePackPin: stylePackPin,
-                               generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
-                               modelAssistRequested: attemptedModelAssist, blurb: look.style.blurb, tone: look.style.tone)
-        }
-        let plain = presentationOrder.filter { byID[$0]?.isEmpty == false && coverWords[$0] == nil }
-        let options = styled + presentationOrder.compactMap { id -> StoryOption? in
-            guard let slides = byID[id], !slides.isEmpty else { return nil }
-            return StoryOption(id: id, title: coverWords[id] ?? "Just photos \((plain.firstIndex(of: id) ?? 0) + 1)",
-                               slides: slides, stylePackPin: stylePackPin,
-                               generationMode: generationMode, runDirectory: runRoot, sourceFolder: folder,
-                               modelAssistRequested: attemptedModelAssist, blurb: "The photos on their own, one after another.")
-        }
-        guard !options.isEmpty else { throw PipelineFailure.renderFailed(warnings.joined(separator: "; ")) }
-        try Task.checkCancellation()
-        timings.append(StageTiming(stage: "render", seconds: (clock.now - stageStart).seconds))
         var manifest = RunManifest(runID: runID, createdAt: Date(), sourceFolderLabel: folder.lastPathComponent)
         manifest.photoCount = photos.count
-        manifest.exactSet = exactSet
-        manifest.keepOrder = keepOrder
+        manifest.exactSet = exactSet; manifest.keepOrder = keepOrder
         manifest.events = events.map(EventSegmentSummary.init)
-        manifest.chosenEvent = chosenEvent
+        manifest.chosenEvent = eventAssetIDs.flatMap { ids in events.first { Set($0.assetIDs) == ids }?.index }
         manifest.storyHint = storyHint
-        manifest.aspectRatio = aspect
-        manifest.stageTimings = timings
-        manifest.warnings = warnings
-        manifest.directorStatus = generationMode == .modelDirected ? "ok" : "skipped: photos only"
-        manifest.providerCalls = providerCalls
-        manifest.totalEstimatedCost = providerCalls.reduce(0) { $0 + $1.estimatedCost }
+        manifest.aspectRatio = story.aspect
+        manifest.stageTimings = timings; manifest.warnings = warnings
+        manifest.directorStatus = scored ? "ok" : "skipped: photos only"
+        manifest.providerCalls = calls
+        manifest.totalEstimatedCost = calls.reduce(0) { $0 + $1.estimatedCost }
         manifest.completedAt = Date()
         try store.write(manifest, to: "manifest.json")
-        let finalRoot = runsRoot.appending(path: runID, directoryHint: .isDirectory)
-        try FileManager.default.moveItem(at: stagingRoot, to: finalRoot)
-        let promotedOptions = options.map { option in
-            StoryOption(id: option.id, title: option.title, slides: option.slides.map { finalRoot.appending(path: $0.path.replacingOccurrences(of: stagingRoot.path + "/", with: "")) }, stylePackPin: option.stylePackPin, generationMode: option.generationMode, runDirectory: finalRoot, sourceFolder: option.sourceFolder, modelAssistRequested: option.modelAssistRequested, blurb: option.blurb, tone: option.tone)
-        }
-        completedRun = true
-        return promotedOptions
+        try FileManager.default.moveItem(at: staging, to: finalRoot)
+        completed = true
+        return made
+    }
+
+    /// One line of facts a model gets beside each small picture. No names, places or dates.
+    private static func summary(_ photo: PhotoRecord, _ features: PhotoFeatures?, from start: Date?) -> String {
+        var parts = [photo.orientation.rawValue]
+        if let date = photo.metadata.capturedAt, let start { parts.append("day \(max(1, Int(date.timeIntervalSince(start) / 86_400) + 1))") }
+        if let labels = features?.labels.prefix(3).map(\.identifier), !labels.isEmpty { parts.append(labels.joined(separator: ", ")) }
+        if let faces = features?.faces.count, faces > 0 { parts.append(faces == 1 ? "1 face" : "\(faces) faces") }
+        return parts.joined(separator: " · ")
     }
 
     private static func renderDrafts(_ document: CanvasDocument, photos: [AssetID: PhotoRecord], folder: URL, thumbnailer: Thumbnailer, whole: Bool,
@@ -412,20 +211,6 @@ struct StoryPipeline: Sendable {
         }
     }
 
-    private func thumbnailerURLs(_ candidateIDs: [AssetID], photos: [AssetID: PhotoRecord], folder: URL,
-                                 thumbnailer: Thumbnailer, tier: ThumbnailTier, progressName: String,
-                                 progress: @escaping @Sendable (String) -> Void) throws -> [AssetID: URL] {
-        var result: [AssetID: URL] = [:]
-        for (offset, id) in candidateIDs.enumerated() {
-            try Task.checkCancellation()
-            guard let photo = photos[id] else { continue }
-            let source = folder.appending(path: photo.sourceRelativePaths[0])
-            result[id] = try? thumbnailer.thumbnail(sha: photo.contentSHA256, source: source, tier: tier)
-            progress("\(progressName) · \(offset + 1) of \(candidateIDs.count)")
-        }
-        return result
-    }
-
     static func tasteProfileURL(_ support: URL) -> URL { support.appending(path: "taste-profile.json") }
 
     /// Counts an exported run into the taste profile. Best effort: a missing log changes nothing.
@@ -444,13 +229,11 @@ struct StoryPipeline: Sendable {
     }
 
     private enum PipelineFailure: LocalizedError {
-        case noPhotos, noUsablePhotos, directorProducedNoPlans, renderFailed(String)
+        case noPhotos, nothingFits(Int)
         var errorDescription: String? {
             switch self {
             case .noPhotos: "No readable photos were found in the import."
-            case .noUsablePhotos: "No photos passed the local quality checks."
-            case .directorProducedNoPlans: "The option planner did not return any layouts."
-            case .renderFailed(let detail): "Could not render the options. \(detail)"
+            case .nothingFits(let count): "No design can hold all \(count) photos in 20 slides. Pick fewer, or let AK14 choose."
             }
         }
     }

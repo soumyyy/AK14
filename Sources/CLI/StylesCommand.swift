@@ -19,6 +19,10 @@ struct StylesOptions: Sendable, Equatable {
     var exact = false
     /// A different number makes a different edit of the same photos.
     var seed: UInt64?
+    /// Show every look once, unjudged.
+    var raw = false
+    /// How many looks to show.
+    var show = StyleLibrary.offered
     var cache: URL
 
     static func parse(_ rest: [String], cwd: URL) throws -> StylesOptions {
@@ -29,6 +33,7 @@ struct StylesOptions: Sendable, Equatable {
             let flag = rest[i]
             guard flag.hasPrefix("--") else { folder = path(flag); i += 1; continue }
             if flag == "--exact" { options.exact = true; i += 1; continue }
+            if flag == "--no-judge" { options.raw = true; i += 1; continue }
             guard i + 1 < rest.count else { throw ArgumentError.missingValue(flag) }
             let value = rest[i + 1]; i += 2
             switch flag {
@@ -49,6 +54,9 @@ struct StylesOptions: Sendable, Equatable {
             case "--seed":
                 guard let n = UInt64(value) else { throw ArgumentError.invalidValue(flag, value) }
                 options.seed = n
+            case "--show":
+                guard let n = Int(value), n >= 1 else { throw ArgumentError.invalidValue(flag, value) }
+                options.show = n
             case "--limit":
                 guard let n = Int(value), n >= 1 else { throw ArgumentError.invalidValue(flag, value) }
                 options.limit = n
@@ -68,15 +76,16 @@ enum StylesCommand {
     static func run(_ options: StylesOptions) async throws -> URL {
         let folder = options.folder.resolvingSymlinksInPath()
         let ingest = try await FolderIngester().ingest(folder: folder, options: IngestOptions(recursive: false, excludedDirectories: [options.cache, options.out]))
-        let photos = ingest.photos
-        let features = try await analyse(photos, folder: folder, cache: options.cache)
+        let features = try await analyse(ingest.photos, folder: folder, cache: options.cache)
         let index = FeaturePrintIndex(cacheRoot: options.cache, features: features)
-        var ranked = ReductionResult.reduce(photos: photos, features: features, distance: index.distance, config: ReductionConfig()).ranked
-        var request = StyleStoryBuilder.Request(photos: photos, features: features, ranked: ranked, aspect: options.aspect)
-        if options.exact {
-            request.exact = photos.sorted { $0.sourceRelativePaths[0] < $1.sourceRelativePaths[0] }.map(\.assetID)
-            request.keepOrder = true
-        }
+        var setup = StoryEngine.Options()
+        setup.aspect = options.aspect; setup.exact = options.exact; setup.keepOrder = options.exact
+        setup.limit = options.limit; setup.show = options.show
+        setup.seed = SeededRandom.seed(ingest.photos.map(\.assetID.rawValue).sorted().joined(), options.seed.map(String.init) ?? "")
+        var engine = StoryEngine(photos: ingest.photos.sorted { $0.sourceRelativePaths[0] < $1.sourceRelativePaths[0] }, features: features, options: setup, distance: index.distance)
+        let photos = engine.photos
+        if photos.count < ingest.photos.count { log("\(ingest.photos.count - photos.count) saved images, screenshots and pages of text left out") }
+        var cover: AssetID?, preferred: Set<AssetID> = []
         if let plan = options.plan {
             let decoder = JSONCoding.decoder
             struct Director: Decodable { let triage: [String: TriageScore]? }
@@ -85,19 +94,24 @@ enum StylesCommand {
                 if let raw = try? Data(contentsOf: plan.appending(path: "plans/director.json")), let director = try? decoder.decode(Director.self, from: raw) {
                     for (id, score) in director.triage ?? [:] { scores[AssetID(rawValue: id)] = score }
                 }
-                ranked = CandidateRanker.applyTriage(ranked, triage: scores, config: ReductionConfig())
-                request.ranked = ranked
-                request.preferred = Set(stored.planningPool.map(\.assetID))
+                engine.apply(scores)
+                preferred = Set(stored.planningPool.map(\.assetID))
             }
             if let raw = try? Data(contentsOf: plan.appending(path: "plans/c1.json")), let c1 = try? decoder.decode(CarouselPlan.self, from: raw) {
-                request.cover = c1.slides.first?.photos.first?.assetID
+                cover = c1.slides.first?.photos.first?.assetID
             }
         }
-        request.limit = options.limit
-        request.seed = SeededRandom.seed(photos.map(\.assetID.rawValue).sorted().joined(), options.seed.map(String.init) ?? "")
-        let story = StyleStoryBuilder.build(request, distance: index.distance)
-        let looks = options.only.isEmpty ? StyleLibrary.documents(for: story, exact: options.exact)
-            : options.only.compactMap(StyleLibrary.style).map { ($0, $0.compose(story)) }
+        let story = engine.story(cover: cover, preferred: preferred)
+        let clock = ContinuousClock(), started = clock.now
+        let judged = options.raw || !options.only.isEmpty ? [] : engine.looks(for: story)
+        let looks = !options.only.isEmpty ? options.only.compactMap(StyleLibrary.style).map { ($0, $0.compose(story)) }
+            : options.raw ? StyleLibrary.documents(for: story, exact: options.exact) : judged.map { ($0.style, $0.document) }
+        if !judged.isEmpty {
+            log("judged in \((clock.now - started).formatted(.units(allowed: [.seconds, .milliseconds]))); \(judged.count) looks shown")
+            for look in judged {
+                log(String(format: "  %3.0f +%2.0f  ", look.verdict.score, look.verdict.merit) + look.style.name + "  " + look.verdict.findings.sorted { $0.cost > $1.cost }.prefix(4).map { "\($0.fault.rawValue)@\($0.slide + 1)" }.joined(separator: " "))
+            }
+        }
         try FileManager.default.createDirectory(at: options.out, withIntermediateDirectories: true)
         let records = Dictionary(uniqueKeysWithValues: photos.map { ($0.assetID, $0) })
         log("\(story.facts.title): \(story.photos.count) of \(photos.count) photos, \(story.facts.days.count) days, \(story.facts.towns.joined(separator: ", "))")

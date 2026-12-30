@@ -656,7 +656,7 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] Serve `themes.json` from the Worker so looks ship without a release (deployed 2026-12-30 with the owner's go-ahead; `npm run publish-themes`)
 - [x] The Worker refused the `edit` and `strongest` steps, so app runs with the model never got the editor's cut (since 2026-12-10). Allowed and deployed with the owner's go-ahead; a test now compares the app's steps with the Worker's list.
 - [x] PageSearch rebuilt every page's slots on each use, over half its time. 0.83 s to 0.37 s in debug; the timing guard passes again.
-- [ ] On the iPhone: check the mood filter and time the draft stage for 28 looks
+- [x] Superseded: eight looks are shown and the mood filter is gone
 
 ## Say it once, never the same twice (2026-12-30, owner feedback from the phone)
 - [x] The home country is never printed; towns pair up ("Kochi & Munnar"); suburbs fold into their city
@@ -665,3 +665,14 @@ Spec: docs/superpowers/specs/2026-12-30-style-library.md. Reference: https://try
 - [x] Remix button: lays a look out again; undo brings the last one back
 - [x] The app lays photos out only on AK14's own pages. The 17V28 layouts and frames are still in the package but the app no longer uses them.
 - [x] Owner: keep the 17V28 layouts and frames as a backup. The app does not use them.
+
+## The judge, and the old engine out of the app (2026-12-30, owner feedback from the phone)
+- [x] Saved images, screenshots and pages of text stay out; their dates are never printed
+- [x] Landscapes keep their shape in every look
+- [x] "Mid December" and every invented caption and chat removed; only facts are printed
+- [x] Eight looks, chosen as a set by an on-device judge; mood filter removed
+- [x] App and command line share `StoryEngine`; the old planner, composer and editing service are out of the app
+- [x] From Astra's review: Remix could drop a hand-picked photo or do nothing; an older theme file could replace a newer one; Photobooth repeated faces; moving a slide to the end lost its background; adjusted cut-outs showed old pixels; a failed config request stopped everything; a photo flagged as sensitive could return
+- [ ] On the iPhone: generate from a real roll and time it. Not checked: the new engine, text reading on every photo and Remix have only run on the Mac. Revisit at the next session with the phone free.
+- [ ] Owner: a photo a friend sent of the same trip is also left out unless picked by hand. Say if that is wrong.
+- [ ] Next (Astra): remember recent designs across runs; keep imported 17V28 files out of the shipped app (about 52 MB) while keeping the backup

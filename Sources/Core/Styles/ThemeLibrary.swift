@@ -19,7 +19,8 @@ public struct ThemeLibrary: Sendable {
             func inside(_ b: [Double]) -> Bool {
                 b.count == 4 && b.allSatisfy(\.isFinite) && b[2] > 0.01 && b[3] > 0.01 && b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= Double(span) + 0.001 && b[1] + b[3] <= 1.001
             }
-            return (1...2).contains(span) && (1...12).contains(slots.count) && texts.count <= 12
+            let filled = (0..<max(1, min(2, span))).allSatisfy { slide in slots.contains { $0.box.count == 4 && $0.box[0] < Double(slide) + 0.9 && $0.box[0] + $0.box[2] > Double(slide) + 0.1 } }
+            return (1...2).contains(span) && filled && !(closer && span > 1) && (1...12).contains(slots.count) && texts.count <= 12
                 && slots.allSatisfy { inside($0.box) } && texts.allSatisfy { inside($0.box) && $0.size.isFinite && (0...0.4).contains($0.size) && ($0.alt ?? []).allSatisfy { (0...1).contains($0) } }
         }
     }
@@ -180,8 +181,10 @@ public struct ThemeLibrary: Sendable {
             let choices = (b.story.keepOrder ? Array(waiting.prefix(1)) : waiting).filter { p in
                 !crosses || !b.cutsSomeone(p, CropPlanner.cover(imageAspect: p.aspect, boxAspect: aspect, features: p.features), box)
             }
-            guard let pick = choices.enumerated().min(by: { Board.fitCost($0.element, aspect) < Board.fitCost($1.element, aspect) }) else { return nil }
-            let cost = Board.fitCost(pick.element, aspect)
+            // Today before tomorrow, here as in `take`.
+            func price(_ p: StylePhoto) -> Double { Board.fitCost(p, aspect) + (p.day != waiting.first?.day ? 0.5 : 0) }
+            guard let pick = choices.enumerated().min(by: { price($0.element) < price($1.element) }) else { return nil }
+            let cost = price(pick.element)
             total += cost * (0.5 + slot.box[2] * slot.box[3]); worst = max(worst, cost)
             waiting.removeAll { $0.id == pick.element.id }
         }
@@ -208,9 +211,9 @@ public struct ThemeLibrary: Sendable {
                 box = Box(x: lo, y: box.y, w: hi - lo, h: box.h)
             }
             // A round window needs a round-ish hole whatever the slide's shape.
-            b.photo(photo, box, .init(shadow: false, mask: slot.mask, corner: slot.mask == nil && theme.corner != nil && box.w < W * 0.95 ? theme.corner : nil, adjustments: treat))
+            box = b.photo(photo, box, .init(shadow: false, mask: slot.mask, corner: slot.mask == nil && theme.corner != nil && box.w < W * 0.95 ? theme.corner : nil, adjustments: treat))
             placed.append((slot, photo, box))
-            if slot.cap == true, let clock = photo.clock ?? facts.day(photo.day)?.short {
+            if slot.cap == true, box.w > 0.4 * W, let clock = photo.clock ?? facts.day(photo.day)?.short {
                 b.line(clock, font: theme.fonts["mono"]!, Box(x: box.x, y: box.y + box.h + 10, w: box.w, h: 34), colour: theme.muted, align: "left", size: 27)
             }
         }
@@ -223,10 +226,12 @@ public struct ThemeLibrary: Sendable {
             let over = words.over == true
             guard let box = over ? (boxes.first { b.isOpen($0) } ?? boxes.first { b.isClear($0) }) : boxes.first else { continue }
             let large = words.size >= 0.05
-            let colour = over ? (large ? theme.overlay ?? "#FFFFFF" : "#FFFFFF") : words.colour == "accent" ? theme.accent : words.colour == "muted" ? theme.muted : theme.ink
+            // A photo that kept its shape may not reach this far; then the words are on the page and take its ink.
+            let onPhoto = over && placed.contains { $0.box.intersection(box).area > 0.6 * box.area }
+            let colour = onPhoto ? (large ? theme.overlay ?? "#FFFFFF" : "#FFFFFF") : words.colour == "accent" ? theme.accent : words.colour == "muted" ? theme.muted : theme.ink
             // Small type is set for a phone, whatever the page asks for.
             b.line(string, font: theme.fonts[words.face] ?? theme.fonts["text"]!, box, colour: colour, align: words.align, size: max(31, words.size * H),
-                   tracking: words.track, shadow: over, role: isCover && words.say.contains("{title}") ? "title" : nil)
+                   tracking: words.track, shadow: onPhoto, role: isCover && words.say.contains("{title}") ? "title" : nil)
         }
     }
 
@@ -234,8 +239,8 @@ public struct ThemeLibrary: Sendable {
     private func say(_ pattern: String, _ p: StylePhoto, _ facts: StoryFacts, _ b: Board, _ theme: Theme, slide: Int) -> String? {
         let day = facts.day(p.day)
         let values: [String: String?] = [
-            "title": facts.title, "town": p.town ?? day?.weekday, "date": day?.short, "clock": p.clock, "weekday": day?.weekday ?? p.town ?? facts.title,
-            "range": facts.range, "month": facts.month, "days": facts.days.count > 1 ? "\(facts.days.count) days" : day?.weekday,
+            "title": facts.title, "town": p.town ?? day?.weekday, "date": day?.short, "clock": p.clock, "weekday": day?.weekday ?? p.town,
+            "range": facts.range, "month": facts.month, "days": facts.dayCount,
             "count": facts.rollCount > 0 ? "\(facts.rollCount)" : nil, "used": "\(b.story.photos.count)", "no": String(format: "%02d", slide + 1)]
         var out = pattern
         for (key, value) in values where out.contains("{\(key)}") {

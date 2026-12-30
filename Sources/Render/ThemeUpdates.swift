@@ -14,7 +14,8 @@ public enum ThemeUpdates {
         ThemeLibrary.install(library)
     }
 
-    /// Asks for a newer file. Any failure leaves the looks as they are.
+    /// Asks for a newer file. An older one is refused, so to take a change back, publish it again with a higher edition.
+    /// Any failure leaves the looks as they are.
     @discardableResult
     public static func refresh(from url: URL, savingTo directory: URL, session: URLSession = .shared) async -> Outcome {
         let host = url.host?.lowercased() ?? ""
@@ -41,7 +42,7 @@ public enum ThemeUpdates {
     private static func file(_ directory: URL) -> URL { directory.appending(path: "themes-v1.json") }
     private static func checked(_ data: Data) -> ThemeLibrary? {
         guard let library = (try? ThemeLibrary(data: data))?.usable(fontIDs: Set(BundledFonts.registeredIDs)),
-              library.edition >= ThemeLibrary.bundled.edition else { return nil }
+              library.edition >= max(ThemeLibrary.bundled.edition, ThemeLibrary.current.edition) else { return nil }
         return library
     }
 }

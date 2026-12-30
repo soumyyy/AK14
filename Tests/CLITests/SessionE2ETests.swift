@@ -246,9 +246,20 @@ struct SessionE2ETests {
 
     @Test(arguments: [false, true])
     func authoredRerollFindsALaterCoverButStillFallsBackForInvalidOrder(keepOrder: Bool) async throws {
-        let tmp = try TempDirectory(); defer { tmp.remove() }
-        let (store, folder, _) = try await authoredRun(tmp, exactSet: true, keepOrder: keepOrder)
+        // Layouts are seeded by the run's ID, which holds the time. The case needs a sibling with a slide led by this
+        // option's cover, so ask for runs until there is one.
+        var tmp = try TempDirectory(); defer { tmp.remove() }
+        var (store, folder, _) = try await authoredRun(tmp, exactSet: true, keepOrder: keepOrder)
         var report = try store.read(ConceptsReport.self, from: "plans/director.json")
+        func suits(_ report: ConceptsReport) -> Bool {
+            let cover = report.plans.first { $0.id == "c1" }?.coverAssetID
+            return keepOrder || report.plans[0].slides.contains { $0.photos.first?.assetID == cover }
+        }
+        for _ in 0..<12 where !suits(report) {
+            tmp.remove(); tmp = try TempDirectory()
+            (store, folder, _) = try await authoredRun(tmp, exactSet: true, keepOrder: keepOrder)
+            report = try store.read(ConceptsReport.self, from: "plans/director.json")
+        }
         let index = try #require(report.plans.firstIndex { $0.id == "c1" })
         let current = report.plans[index]
         if keepOrder {

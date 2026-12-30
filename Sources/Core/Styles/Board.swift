@@ -19,6 +19,9 @@ struct Board {
     private(set) var used: [StylePhoto] = []
     /// Whole bodies already on the board. Titles look for a place clear of them; stickers may overlap a leg.
     private(set) var bodies: [Box] = []
+    /// Photos on the board, the part of each that shows and how light it is, in the order they were laid down. A
+    /// block of colour has no tones: whoever put words on it chose their colour.
+    private var views: [(tones: [Double]?, crop: UnitRect, box: Box)] = []
     /// How often each waiting photo has been passed over, so nothing is left behind until the end.
     private var skipped: [AssetID: Int] = [:]
     private var announced = 0
@@ -62,11 +65,26 @@ struct Board {
 
     // MARK: Taking photos
 
+    /// The shapes a photo may be cropped to. It keeps about three quarters of itself, and a landscape is never made
+    /// into a portrait: the view at its sides is what it is a photo of.
+    static func shapes(_ p: StylePhoto) -> ClosedRange<Double> {
+        let keep = p.isWide ? 0.745 : 0.7
+        return min(p.aspect, max(p.isWide ? 1 : 0, p.aspect * keep))...(p.aspect / keep)
+    }
+    /// The largest box inside this one that the photo can fill without losing more than that.
+    static func whole(_ p: StylePhoto, in box: Box) -> Box {
+        let shape = box.w / box.h, wanted = min(max(shape, shapes(p).lowerBound), shapes(p).upperBound)
+        guard abs(wanted - shape) > 0.004 else { return box }
+        let w = wanted > shape ? box.w : box.h * wanted, h = wanted > shape ? box.w / wanted : box.h
+        return Box(x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w: w, h: h)
+    }
+
     /// How well a photo fills a box of this shape: 0 is untouched, and cutting into people costs far more.
     static func fitCost(_ p: StylePhoto, _ boxAspect: Double) -> Double {
         let crop = CropPlanner.cover(imageAspect: p.aspect, boxAspect: boxAspect, features: p.features)
         var cost = 1 - crop.width * crop.height
         if !CropPlanner.facesFit(p.features, crop: crop) { cost += 1.4 }
+        if !shapes(p).contains(boxAspect) { cost += 0.6 }
         return cost
     }
 
@@ -77,7 +95,7 @@ struct Board {
         let today = queue.first?.day
         let window = upcoming(ahead).enumerated().filter { allowed($0.element) }.map { offset, photo in
             (offset, Self.fitCost(photo, boxAspect) + 0.07 * Double(offset) - 0.12 * Double(skipped[photo.id, default: 0]) + (kind != nil && photo.kind != kind ? 0.25 : 0)
-             + (photo.day != nil && today != nil && photo.day != today && offset < queue.count - 1 ? 0.6 : 0))
+             + (photo.day != nil && today != nil && photo.day != today && offset < queue.count - 1 ? 0.75 : 0))
         }
         guard let best = window.min(by: { $0.1 < $1.1 }), best.1 <= cost else { return nil }
         for passed in queue.prefix(best.0) { skipped[passed.id, default: 0] += 1 }
@@ -108,6 +126,14 @@ struct Board {
     /// would cover. Returns where it ended up.
     @discardableResult
     mutating func photo(_ p: StylePhoto, _ box: Box, _ look: PhotoLook = PhotoLook(), slide allowed: Double = 0) -> Box {
+        // Whatever a look asks for, the photo keeps its shape. Round and heart-shaped windows are small and meant to crop.
+        let given = box
+        var box = look.mask == nil || look.mask == .arch ? Self.whole(p, in: box) : box
+        if box != given, cutsSomeone(p, CropPlanner.cover(imageAspect: p.aspect, boxAspect: box.w / box.h, features: p.features), box) {
+            // Its new shape puts somebody on the cut, so it stays on the slide that holds more of it.
+            let slide = ((given.x + given.w / 2 - 1) / W).rounded(.down) * W, lo = max(given.x, slide + 0.05 * W), hi = min(given.x + given.w, slide + 0.95 * W)
+            box = Self.whole(p, in: Box(x: lo, y: given.y, w: hi - lo, h: given.h))
+        }
         var crop = CropPlanner.cover(imageAspect: p.aspect, boxAspect: box.w / box.h, features: p.features)
         if look.zoom > 1 { crop = Self.zoom(crop, by: look.zoom, toward: CropPlanner.focus(p.features)) }
         let steps: [Double] = allowed > 0 ? stride(from: 0.0, through: allowed, by: 24).flatMap { (d: Double) -> [Double] in d == 0 ? [0] : [-d, d] } : [0]
@@ -121,6 +147,7 @@ struct Board {
                                     border: look.border, shadow: look.shadow, mask: look.mask, cornerRadius: look.corner,
                                     string: look.caption, fontID: look.caption == nil ? nil : look.captionFont,
                                     colour: look.caption == nil ? nil : look.captionColour, mount: look.mount, mountColour: look.mountColour))
+        views.append((p.features?.tones, crop, final))
         for f in CropPlanner.facesOnCanvas(p.features, crop: crop, frame: final) {
             faces.append(Box(x: f.x - f.w * 0.2, y: f.y - f.h * 0.35, w: f.w * 1.4, h: f.h * 1.6))
         }
@@ -238,7 +265,7 @@ struct Board {
     /// Names that wear out: the title, the towns, the region, the weekdays.
     private lazy var names: [String] = {
         let facts = story.facts
-        let all = [facts.title, facts.place, facts.country].compactMap { $0 } + facts.towns + facts.days.compactMap(\.town) + facts.days.map(\.weekday) + story.photos.compactMap(\.town)
+        let all = [facts.title, facts.place, facts.country].compactMap { $0 } + facts.towns + facts.days.compactMap(\.town) + facts.days.map(\.weekday) + facts.days.map(\.short) + story.photos.compactMap(\.town)
         return Array(Set(all.map { $0.lowercased() })).filter { $0.count > 2 }.sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }
     }()
 
@@ -265,17 +292,20 @@ struct Board {
         for name in found { told[name, default: 0] += 1 }
         return false
     }
-    /// Something else that is true of the photo just placed, in the same letter case.
+    /// The date instead of a worn-out weekday, if nobody has read it yet. Otherwise nothing: a gap says less than a
+    /// line that makes no sense where it stands.
     private mutating func another(like words: String) -> String {
         let photo = used.last, day = story.facts.day(photo?.day)
-        let options = [StoryFacts.daypart(photo?.local), day?.short, photo?.clock].compactMap { $0 }
-        guard let choice = options.first(where: { told["=" + $0.lowercased(), default: 0] == 0 }) else { return "" }
-        told["=" + choice.lowercased(), default: 0] += 1
+        guard let choice = day?.short, story.facts.days.contains(where: { words.lowercased() == $0.weekday.lowercased() }), told[choice.lowercased(), default: 0] == 0 else { return "" }
+        told[choice.lowercased(), default: 0] += 1
         if words == words.uppercased() { return choice.uppercased() }
         return words == words.lowercased() ? choice.lowercased() : choice.prefix(1).uppercased() + choice.dropFirst()
     }
 
     // MARK: Words and stickers
+
+    /// How light the photos are where a box lies over them, and how much that varies. Nil when it is mostly on the page.
+    func light(under box: Box) -> (mean: Double, spread: Double)? { Tone.light(under: box, views) }
 
     /// One line of type sized to its box.
     @discardableResult
@@ -284,6 +314,12 @@ struct Board {
                        opacity: Double = 1, role: String? = nil) -> Box {
         let string = fresh(string)
         guard !string.isEmpty else { return box }
+        var colour = colour, shadow = shadow
+        // Cream letters vanish in a white sky. Over a photo, words are whichever of light and dark can be read there.
+        if fill == nil, let under = light(under: box), abs(Tone.light(colour) - under.mean) < 0.36 {
+            colour = under.mean > 0.52 ? "#17171A" : "#FFFFFF"
+            shadow = shadow && under.mean <= 0.52
+        }
         layers.append(DocumentLayer(id: nextID("text"), kind: .text, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h), rotation: rotation,
                                     z: nextZ(), opacity: opacity, border: outline ?? 0, shadow: shadow, cornerRadius: corner, string: string, fontID: font,
                                     size: size ?? box.h, colour: colour, alignment: align, tracking: tracking, shapeKind: "line", fill: fill,
@@ -314,7 +350,7 @@ struct Board {
     mutating func art(_ id: String, _ box: Box, rotation: Double = 0, text: String? = nil, tint: String? = nil, font: String? = nil,
                       opacity: Double = 1, blend: String? = nil, counts: Bool = false, under: Bool = false) -> Box {
         // Bands and routes belong to the page, not to the hand that rearranges it.
-        let text = text.map { id == "trail" || id == "swatches" ? $0 : fresh($0) }
+        let text = text.map { ["trail", "swatches", "receipt"].contains(id) ? $0 : fresh($0) }
         let fixed = ["airmail", "sprockets", "checker", "trail", "viewfinder"].contains(id)
         layers.append(DocumentLayer(id: nextID("art"), kind: .sticker, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h), rotation: rotation,
                                     z: under ? nextZ() - 100_000 : nextZ(), opacity: opacity, locked: fixed, assetID: AssetID(rawValue: "art-\(id)"), string: text, fontID: font,
@@ -332,6 +368,7 @@ struct Board {
         return true
     }
     mutating func shape(_ box: Box, _ fill: String, rotation: Double = 0, kind: String = "rect", opacity: Double = 1) {
+        views.append((nil, UnitRect(x: 0, y: 0, width: 1, height: 1), box))
         layers.append(DocumentLayer(id: nextID("shape"), kind: .shape, frame: UnitRect(x: box.x, y: box.y, width: box.w, height: box.h),
                                     rotation: rotation, z: nextZ(), opacity: opacity, shapeKind: kind, fill: fill))
     }
@@ -353,6 +390,30 @@ struct Board {
     private mutating func nextZ() -> Int { z += 1; return z }
     private var serial: Int { layers.count }
     private func nextID(_ kind: String) -> String { "\(kind)-\(serial)" }
+}
+
+/// How light things are, so words can be told from what they lie on.
+enum Tone {
+    /// 0 for black, 1 for white.
+    static func light(_ hex: String) -> Double {
+        guard hex.count >= 7, let v = Int(hex.dropFirst().prefix(6), radix: 16) else { return 0.5 }
+        return (0.2126 * Double(v >> 16 & 255) + 0.7152 * Double(v >> 8 & 255) + 0.0722 * Double(v & 255)) / 255
+    }
+    static func light(under box: Box, _ photos: [(tones: [Double]?, crop: UnitRect, box: Box)]) -> (mean: Double, spread: Double)? {
+        var seen: [Double] = [], missed = 0
+        for row in 0..<4 {
+            for column in 0..<12 {
+                let x = box.x + (Double(column) + 0.5) / 12 * box.w, y = box.y + (Double(row) + 0.5) / 4 * box.h
+                guard let top = photos.last(where: { x >= $0.box.x && x < $0.box.x + $0.box.w && y >= $0.box.y && y < $0.box.y + $0.box.h }) else { missed += 1; continue }
+                guard let tones = top.tones, tones.count == 64 else { return nil }
+                let px = top.crop.x + (x - top.box.x) / top.box.w * top.crop.width, py = top.crop.y + (y - top.box.y) / top.box.h * top.crop.height
+                seen.append(tones[min(7, max(0, Int(py * 8))) * 8 + min(7, max(0, Int(px * 8)))])
+            }
+        }
+        guard seen.count > missed else { return nil }
+        let mean = seen.reduce(0, +) / Double(seen.count)
+        return (mean, (seen.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(seen.count)).squareRoot())
+    }
 }
 
 /// Colours pulled from a photo's own measured colour.

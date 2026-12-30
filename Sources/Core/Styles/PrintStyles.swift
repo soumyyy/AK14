@@ -15,23 +15,25 @@ extension StyleLibrary {
         }
         guard let cover = b.take(W / H, ahead: 1) else { return }
         b.addSlide("ground:flat:17171A")
-        let full = Box(x: 0, y: 0, w: W, h: H)
-        b.photo(cover, full, .init(shadow: false))
-        let crop = CropPlanner.cover(imageAspect: cover.aspect, boxAspect: W / H, features: cover.features)
+        let full = b.photo(cover, Box(x: 0, y: 0, w: W, h: H), .init(shadow: false))
+        let crop = CropPlanner.cover(imageAspect: cover.aspect, boxAspect: full.w / full.h, features: cover.features)
         // Across the shoulders when there is someone to stand in front of it, so the head breaks the line.
         let heads = CropPlanner.facesOnCanvas(cover.features, crop: crop, frame: full)
-        let bodies = (cover.features?.humans ?? []).filter { $0.height >= 0.2 }.map { ($0.y - crop.y) / crop.height * H }
+        let bodies = (cover.features?.humans ?? []).filter { $0.height >= 0.2 }.map { full.y + ($0.y - crop.y) / crop.height * full.h }
         let size = min(330, 1500 / Double(max(4, words.count)) * 1.12)
         let top = heads.map(\.y).min() ?? bodies.min()
         // The foot of the letters ends just inside the hair. If nothing can be lifted out of the photo, the title
         // still stands clear of every face.
-        let y = top.map { min(max(90, $0 - size * 0.9), H * 0.62) } ?? H * 0.12
+        // Somebody lying across the frame would hide the words, not break them, so then the title keeps above.
+        let across = CropPlanner.union((cover.features?.humans ?? []).filter { $0.height >= 0.1 } + [UnitRect(x: 0.5, y: 0.5, width: 0, height: 0)]).width / crop.width * full.w
+        let behind = top != nil && !cover.isWide && across < 0.62 * W
+        let y = top.map { min(max(90, $0 - size * (behind ? 0.9 : 1.15)), H * 0.62) } ?? H * 0.12
         b.line(words, font: "font-anton", Box(x: 40, y: y, w: W - 80, h: size), colour: "#FFF8EA", size: size, role: "title")
-        if top != nil {
+        if behind {
             b.photo(cover, full, .init(shadow: false, mask: .cutout))
         }
         if let range = facts.range { b.line(range.uppercased(), font: "font-inter@600", Box(x: 60, y: H - 110, w: W - 120, h: 44), colour: "#FFF8EA", align: "left", size: 30, tracking: 5, shadow: true) }
-        b.line("\(facts.days.count > 1 ? "\(facts.days.count) DAYS" : facts.days.first?.weekday.uppercased() ?? "")", font: "font-inter@600", Box(x: 60, y: H - 110, w: W - 120, h: 44), colour: "#FFF8EA", align: "right", size: 30, tracking: 5, shadow: true)
+        b.line(facts.dayCount?.uppercased() ?? "", font: "font-inter@600", Box(x: 60, y: H - 110, w: W - 120, h: 44), colour: "#FFF8EA", align: "right", size: 30, tracking: 5, shadow: true)
         _ = b.newDay(cover)
         var placed = 1
         while b.hasPhotos, placed < limit, b.hasRoom {
@@ -95,7 +97,7 @@ extension StyleLibrary {
         b.line(facts.title, font: "font-playfairdisplay@900", Box(x: x + m - 10, y: 84, w: W - 2 * m + 20, h: 230), colour: ink, size: 270, role: "title")
         if let p = b.take((W - 2 * m) / (H - 450), ahead: 1) {
             b.photo(p, Box(x: x + m, y: 336, w: W - 2 * m, h: H - 450), .init(shadow: false))
-            b.line(facts.towns.count > 1 ? facts.towns.prefix(3).joined(separator: "  ·  ") : facts.days.count > 1 ? "\(facts.days.count) days, \(facts.rollCount) photos" : "the good ones", font: "font-instrumentserif-italic", Box(x: x + m, y: H - 96, w: 700, h: 60), colour: ink, align: "left", size: 46)
+            b.line(facts.towns.count > 1 ? facts.towns.prefix(3).joined(separator: "  ·  ") : facts.days.count > 1 ? "\(facts.days.count) days, \(facts.rollCount) photos" : facts.range ?? "", font: "font-instrumentserif-italic", Box(x: x + m, y: H - 96, w: 700, h: 60), colour: ink, align: "left", size: 46)
             b.art("barcode", Box(x: x + W - m - 190, y: H - 260, w: 190, h: 124), text: facts.days.first.map { $0.date.replacingOccurrences(of: ":", with: "") } ?? "0001", counts: true)
         }
         var page = 2, kind = 0
@@ -112,7 +114,6 @@ extension StyleLibrary {
                 // The back page.
                 b.addSlide(ground); folio(&b, x)
                 b.photo(last, Box(x: x + m, y: 124, w: W - 2 * m, h: H - 260), .init(shadow: false))
-                b.line("Fin.", font: "font-instrumentserif-italic", Box(x: x + m, y: H - 112, w: 300, h: 70), colour: accent, align: "left", size: 64)
                 b.line(facts.range ?? "", font: "font-inter@500", Box(x: x + W - m - 460, y: H - 112, w: 460, h: 70), colour: ink, align: "right", size: 28, tracking: 2)
                 break
             }
@@ -191,27 +192,50 @@ extension StyleLibrary {
         func cell(_ x: Double, _ col: Int, _ row: Int, _ cols: Int = 1, _ rows: Int = 1) -> Box {
             Box(x: x + gap + Double(col) * (half + gap), y: gap + Double(row) * (rowH + gap), w: Double(cols) * half + Double(cols - 1) * gap, h: Double(rows) * rowH + Double(rows - 1) * gap)
         }
-        var x = b.addSlide(ground)
-        if let p = b.take(cell(x, 0, 0, 2).w / rowH, ahead: 1) { b.photo(p, cell(x, 0, 0, 2), .init(shadow: false)) }
-        let tile = cell(x, 0, 1)
-        b.shape(tile, orange)
+        /// The colour block with a word on it, as big as it is given.
+        func block(_ b: inout Board, _ tile: Box, _ rows: [String], small: String?, title: Bool) {
+            b.shape(tile, orange)
+            for (i, w) in rows.enumerated() { b.line(w, font: "font-delagothicone", Box(x: tile.x + 34, y: tile.y + 44 + Double(i) * 128, w: tile.w - 68, h: 120), colour: "#FFF6E5", align: "left", size: 122, role: title && i == 0 ? "title" : nil) }
+            if let small { b.line(small, font: "font-delagothicone", Box(x: tile.x + 36, y: tile.y + tile.h - 96, w: 300, h: 50), colour: "#FFD9A8", align: "left", size: 44) }
+        }
         let words = facts.title.uppercased().split(separator: " ").prefix(2).map(String.init), rows = words.count == 1 ? [words[0], "DUMP"] : words
-        for (i, w) in rows.enumerated() { b.line(w, font: "font-delagothicone", Box(x: tile.x + 34, y: tile.y + 60 + Double(i) * 128, w: tile.w - 68, h: 120), colour: "#FFF6E5", align: "left", size: 122, role: i == 0 ? "title" : nil) }
-        b.line(facts.shortMonth?.lowercased() ?? "", font: "font-delagothicone", Box(x: tile.x + 36, y: tile.y + 340, w: 300, h: 50), colour: "#FFD9A8", align: "left", size: 44)
-        if let p = b.take(half / rowH, ahead: 4) { b.photo(p, cell(x, 1, 1), .init(shadow: false)) }
-        b.pin("smiley", w: 170, h: 170, at: [(tile.x + tile.w - 20, tile.y + tile.h - 110), (tile.x + tile.w - 110, tile.y + tile.h - 100)], rotation: 12)
-        var n = 0
+        var x = b.addSlide(ground), n = 0
+        if b.queue.first?.isWide == true, let p = b.take(cell(x, 0, 0, 2).w / rowH, ahead: 1) {
+            let tile = cell(x, 0, 1)
+            b.photo(p, cell(x, 0, 0, 2), .init(shadow: false))
+            block(&b, tile, rows, small: facts.shortMonth?.lowercased(), title: true)
+            if let p = b.take(half / rowH, ahead: 4) { b.photo(p, cell(x, 1, 1), .init(shadow: false)) }
+            b.pin("smiley", w: 170, h: 170, at: [(tile.x + tile.w - 20, tile.y + tile.h - 110)], rotation: 12)
+        } else if let p = b.take(W / H, ahead: 1) {
+            // A tall opener gets the whole slide, and the block takes the corner with nobody in it.
+            b.photo(p, cell(x, 0, 0, 2, 2), .init(shadow: false))
+            let h = 400.0, spots = [Box(x: x + gap, y: H - gap - h, w: half, h: h), Box(x: x + gap, y: gap, w: half, h: h), Box(x: x + W - gap - half, y: gap, w: half, h: h), Box(x: x + W - gap - half, y: H - gap - h, w: half, h: h)]
+            let tile = spots.first { b.isOpen($0) } ?? spots.first { !b.hides($0) && b.isClear($0) } ?? spots.first { b.isClear($0) } ?? spots[0]
+            block(&b, tile, rows, small: facts.shortMonth?.lowercased(), title: true)
+            b.pin("smiley", w: 170, h: 170, at: [(tile.x + tile.w - 20, tile.y + (tile.y > H / 2 ? 0 : tile.h)), (tile.x + tile.w - 100, tile.y + tile.h - 100)], rotation: 12)
+        }
         while b.hasPhotos, b.hasRoom {
             x = b.addSlide(ground); n += 1
-            var boxes: [Box]
-            switch b.queue.count < 3 ? 3 : n % 4 {
-            case 1: boxes = [cell(x, 0, 0), cell(x, 1, 0), cell(x, 0, 1), cell(x, 1, 1)]
-            case 2: boxes = [cell(x, 0, 0, 1, 2), cell(x, 1, 0), cell(x, 1, 1)]
-            case 3: boxes = b.queue.count == 1 ? [cell(x, 0, 0, 2, 2)] : [cell(x, 0, 0, 2), cell(x, 0, 1, b.queue.count == 2 ? 2 : 1)] + (b.queue.count == 2 ? [] : [cell(x, 1, 1)])
-            default: boxes = [cell(x, 0, 0), cell(x, 0, 1), cell(x, 1, 0, 1, 2)]
+            var boxes: [Box] = [], last: StylePhoto?, here: [StylePhoto?] = []
+            func place(_ b: inout Board, _ box: Box, wide: Bool?) {
+                if let p = b.take(box.w / box.h, ahead: 5, where: { wide == nil || $0.isWide == wide }) { b.photo(p, box, .init(shadow: false)); boxes.append(box); last = p; here.append(p) }
             }
-            var last: StylePhoto?, here: [StylePhoto?] = []
-            for box in boxes { if let p = b.take(box.w / box.h, ahead: 5) { b.photo(p, box, .init(shadow: false)); last = p; here.append(p) } }
+            if b.queue.count == 1 { let p = b.queue[0]; place(&b, p.isWide ? Box(x: x + gap, y: (H - rowH) / 2, w: W - 2 * gap, h: rowH) : cell(x, 0, 0, 2, 2), wide: nil) }
+            else {
+                // Two rows. A landscape has a row to itself; two uprights share one.
+                for row in 0..<2 where b.hasPhotos {
+                    let near = b.story.keepOrder ? Array(b.queue.prefix(2)) : Array(b.queue.prefix(5)), uprights = near.filter { !$0.isWide }.count
+                    let wide = b.story.keepOrder ? near[0].isWide : uprights < 2 ? uprights < near.count : near[0].isWide
+                    if wide { place(&b, cell(x, 0, row, 2), wide: true); continue }
+                    let side = (n + row) % 2
+                    if near.count > 1, b.story.keepOrder ? !near[1].isWide : uprights > 1 { place(&b, cell(x, 0, row), wide: false); place(&b, cell(x, 1, row), wide: false) }
+                    else {
+                        place(&b, cell(x, side, row), wide: false)
+                        let day = facts.day(last?.day)
+                        block(&b, cell(x, 1 - side, row), [day?.weekday.prefix(3).uppercased(), last?.town?.uppercased()].compactMap { $0 }, small: day?.short.lowercased(), title: false)
+                    }
+                }
+            }
             // The words belong to one picture, so they stay inside it.
             if let last, let cell = boxes.last, let note = voice.note(last) {
                 let h = 74.0, w = Board.width(note, h * 0.46) + h * 0.95, inset = 30.0
@@ -352,10 +376,12 @@ extension StyleLibrary {
         shots = Array(shots.prefix(42))
         // The best six open; after that, in the order it happened.
         let opening = Array(shots.prefix(6))
-        shots = opening + shots.dropFirst(6).sorted { ($0.0.local ?? "9") < ($1.0.local ?? "9") }
+        let given = Dictionary(uniqueKeysWithValues: (b.story.photos + b.story.bench).enumerated().map { ($0.element.id, $0.offset) })
+        func before(_ a: StylePhoto, _ c: StylePhoto) -> Bool { b.story.keepOrder ? given[a.id]! < given[c.id]! : a.when < c.when }
+        shots = b.story.keepOrder ? shots.sorted { before($0.0, $1.0) } : opening + shots.dropFirst(6).sorted { before($0.0, $1.0) }
         guard shots.count >= 4 else { return }
         // Six frames on the cover and twelve on each slide after it. Nobody sits twice.
-        let slides = max(2, min(8, 1 + Int((Double(max(0, shots.count - 6)) / 12).rounded())))
+        let slides = max(shots.count > 7 ? 2 : 1, min(8, 1 + Int((Double(max(0, shots.count - 6)) / 12).rounded())))
         for _ in 0..<slides { b.addSlide(checks[0].0) }
         for y in [0, H - 70] { b.art("checker", Box(x: 0, y: y, w: Double(slides) * W, h: 70), tint: "#17171A") }
         var next = 0
@@ -434,6 +460,27 @@ extension StyleLibrary {
                 b.line(facts.title.uppercased(), font: "font-dotgothic16", spots.first { b.isOpen($0) } ?? spots[0], colour: white, size: size * 0.95, shadow: true, role: "title")
             }
             n += 1
+        }
+    }
+
+    /// Every photo someone picked, however many: even rows, as few to a slide as twenty slides allow. It is offered
+    /// when a large hand-picked set leaves the other looks without room.
+    static let everyPhoto = CarouselStyle(id: "every-photo", name: "Every Photo", tone: .quiet,
+        blurb: "All of them, in even rows, in your order.", most: 400, suits: { $0.isExact && $0.photos.count > 24 ? 0.7 : 0 }) { b in
+        let W = b.W, H = b.H, ground = b.colourway(["ground:flat:FFFFFF", "ground:flat:F4F1EA", "ground:flat:111111"]), edge = 26.0, gap = 14.0
+        let perSlide = max(1, Int((Double(b.queue.count) / Double(Board.maxSlides)).rounded(.up)))
+        let columns = perSlide <= 2 ? 1 : perSlide <= 6 ? 2 : perSlide <= 15 ? 3 : 4
+        while b.hasPhotos, b.hasRoom {
+            let x = b.addSlide(ground), here = min(perSlide, b.queue.count), rows = Int((Double(here) / Double(columns)).rounded(.up))
+            let h = (H - 2 * edge - gap * Double(rows - 1)) / Double(rows)
+            for row in 0..<rows {
+                // A short last row spreads to the full width.
+                let across = min(columns, here - row * columns), w = (W - 2 * edge - gap * Double(across - 1)) / Double(across)
+                for column in 0..<across {
+                    guard let p = b.take(w / h, ahead: 3) else { continue }
+                    b.photo(p, Box(x: x + edge + Double(column) * (w + gap), y: edge + Double(row) * (h + gap), w: w, h: h), .init(shadow: false))
+                }
+            }
         }
     }
 

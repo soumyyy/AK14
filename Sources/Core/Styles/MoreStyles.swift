@@ -5,9 +5,8 @@ import Foundation
 extension StyleLibrary {
     /// Phone-interface collage: lock-screen clock with real time, photo-library grids, message bubbles and media card.
     static let cameraRoll = CarouselStyle(id: "camera-roll", name: "Camera Roll", tone: .playful,
-        blurb: "A phone-interface collage: lock-screen clock, photo-library grid, message bubbles and a media card.",
+        blurb: "A phone-interface collage: lock-screen clock, photo-library grid and a media card.",
         suits: { 0.68 + 0.16 * min(1, Double($0.photos.count) / 18) }) { b in
-        var voice = StyleVoice(b.story.facts)
         let W = b.W, H = b.H, facts = b.story.facts
         let uiGround = "ground:flat:F2F2F7", darkInk = "#1C1C1E", mutedInk = "#6E6E73", blue = "#1F87FF"
 
@@ -103,7 +102,7 @@ extension StyleLibrary {
             if isGridSlide {
                 // Leave a clean lower strip on grid slides when incoming widgets or chat bubbles sit underneath.
                 let cols = remaining >= 6 ? 3 : 2
-                let reserveBottom = hasIncomingCard || (slideIndex % 2 == 1 && remaining <= 24)
+                let reserveBottom = hasIncomingCard
                 let rows = reserveBottom ? 2 : (remaining >= 9 && cols == 3 ? 3 : 2)
                 let gap = 8.0, gridPad = 16.0, gridTop = bodyTop + 8
                 let stripReserve = reserveBottom ? 236.0 : 14.0
@@ -121,41 +120,8 @@ extension StyleLibrary {
                 // Fill the reserved lower band with a clean message exchange beside the incoming widget (or full-width).
                 if reserveBottom {
                     let stripTop = gridTop + gridH + 22
-                    if hasIncomingCard, let (theirs, mine) = voice.chat() {
-                        // Incoming media card ends at x + 508; tuck a crisp chat exchange neatly on the right half.
-                        let chatX = x + 536.0, chatW = W - 536 - 28
-                        let bh = 62.0
-                        let w1 = min(chatW, Board.width(theirs, bh * 0.45) + bh * 0.9)
-                        let w2 = min(chatW, Board.width(mine, bh * 0.45) + bh * 0.9)
-                        let b1 = Box(x: chatX, y: stripTop + 14, w: w1, h: bh)
-                        let b2 = Box(x: x + W - 28 - w2, y: stripTop + 14 + bh + 16, w: w2, h: bh)
-                        if b.isClear(b1) { b.line(theirs, font: "font-inter@500", b1, colour: darkInk, size: bh * 0.44, fill: "#FFFFFF", corner: 0.46, shadow: true) }
-                        if b.isClear(b2) { b.line(mine, font: "font-inter@500", b2, colour: "#FFFFFF", size: bh * 0.44, fill: blue, corner: 0.46, shadow: true) }
-                    } else if !hasIncomingCard {
-                        // Keep the right end open for a cross-swipe light media card if another slide follows.
-                        let leaveForSeam = b.hasPhotos && b.slides < 15 && widgetSeams.count < 2
-                        if leaveForSeam {
-                            widgetSeams.append((x: x + W - 172, y: stripTop + 6, w: 680, dark: false, title: day?.town ?? facts.title, sub: day?.short ?? rangeLabel))
-                            if let (theirs, mine) = voice.chat() {
-                                let chatW = W - 224.0, bh = 62.0
-                                let w1 = min(chatW, Board.width(theirs, bh * 0.45) + bh * 0.9)
-                                let w2 = min(chatW, Board.width(mine, bh * 0.45) + bh * 0.9)
-                                let b1 = Box(x: x + 36, y: stripTop + 14, w: w1, h: bh)
-                                let b2 = Box(x: x + 36 + min(140, max(0, chatW - w2)), y: stripTop + 14 + bh + 16, w: w2, h: bh)
-                                if b.isClear(b1) { b.line(theirs, font: "font-inter@500", b1, colour: darkInk, size: bh * 0.44, fill: "#FFFFFF", corner: 0.46, shadow: true) }
-                                if b.isClear(b2) { b.line(mine, font: "font-inter@500", b2, colour: "#FFFFFF", size: bh * 0.44, fill: blue, corner: 0.46, shadow: true) }
-                            }
-                        } else if let (theirs, mine) = voice.chat() {
-                            // Keep reply bubbles grouped inside a natural phone-width column rather than far-flung edges.
-                            let bh = 66.0, chatX = x + 68.0, chatW = W - 136.0
-                            let w1 = min(chatW, Board.width(theirs, bh * 0.45) + bh * 0.95)
-                            let w2 = min(chatW, Board.width(mine, bh * 0.45) + bh * 0.95)
-                            let b1 = Box(x: chatX, y: stripTop + 14, w: w1, h: bh)
-                            let b2X = min(chatX + chatW - w2, chatX + w1 + 140)
-                            let b2 = Box(x: max(chatX + 60, b2X), y: stripTop + 14 + bh + 18, w: w2, h: bh)
-                            if b.isClear(b1) { b.line(theirs, font: "font-inter@500", b1, colour: darkInk, size: bh * 0.44, fill: "#FFFFFF", corner: 0.46, shadow: true) }
-                            if b.isClear(b2) { b.line(mine, font: "font-inter@500", b2, colour: "#FFFFFF", size: bh * 0.44, fill: blue, corner: 0.46, shadow: true) }
-                        }
+                    if !hasIncomingCard, b.hasPhotos, b.slides < 15, widgetSeams.count < 2 {
+                        widgetSeams.append((x: x + W - 172, y: stripTop + 6, w: 680, dark: false, title: day?.town ?? facts.title, sub: day?.short ?? rangeLabel))
                     }
                 }
                 b.art("camrollbar", Box(x: x, y: H - footerH, w: W, h: footerH), text: "\(countLabel)|\(rangeLabel)")
@@ -184,26 +150,17 @@ extension StyleLibrary {
                 if let sub = b.take(subW / lowH, ahead: 4) {
                     b.photo(sub, Box(x: subX, y: lowY, w: subW, h: lowH), .init(shadow: true, corner: 0.05))
                 }
-                if !incomingOnLeft, let (theirs, mine) = voice.chat() {
-                    let chatX = placeRight ? x + m : x + m + subW + 28
-                    let chatW = W - 2 * m - subW - 28
-                    let bh = 66.0
-                    let w1 = min(chatW, Board.width(theirs, bh * 0.45) + bh * 0.92)
-                    let w2 = min(chatW, Board.width(mine, bh * 0.45) + bh * 0.92)
-                    let b1 = Box(x: chatX, y: lowY + (lowH - 2 * bh - 20) / 2, w: w1, h: bh)
-                    let b2 = Box(x: chatX + max(0, chatW - w2), y: b1.y + bh + 20, w: w2, h: bh)
-                    if b.isClear(b1) { b.line(theirs, font: "font-inter@500", b1, colour: darkInk, size: bh * 0.44, fill: "#FFFFFF", corner: 0.46, shadow: true) }
-                    if b.isClear(b2) { b.line(mine, font: "font-inter@500", b2, colour: "#FFFFFF", size: bh * 0.44, fill: blue, corner: 0.46, shadow: true) }
-                } else if incomingOnLeft {
-                    // Structured photo-info header above the incoming media card so the left column feels intentional.
+                do {
+                    // The day and its count, beside the smaller photo.
+                    let left = placeRight ? x + m : x + m + subW + 28
                     let infoW = W - 2 * m - subW - 28
                     let note = day.map { "\($0.weekday), \($0.short)" } ?? rangeLabel
-                    let nBox = Box(x: x + m, y: lowY + 12, w: infoW, h: 38)
+                    let nBox = Box(x: left, y: lowY + 12, w: infoW, h: 38)
                     if b.isClear(nBox) {
                         b.line(note, font: "font-inter@700", nBox, colour: darkInk, align: "left", size: 30)
                     }
                     let countSub = day.map { "\($0.photoCount) photos" } ?? countLabel
-                    let cBox = Box(x: x + m, y: lowY + 56, w: infoW, h: 30)
+                    let cBox = Box(x: left, y: lowY + 56, w: infoW, h: 30)
                     if b.isClear(cBox) {
                         b.line(countSub, font: "font-inter@500", cBox, colour: mutedInk, align: "left", size: 24)
                     }
@@ -218,17 +175,6 @@ extension StyleLibrary {
                 let meta = [last.town, day?.short, last.clock].compactMap { $0 }.joined(separator: "  ·  ")
                 if !meta.isEmpty {
                     b.line(meta, font: "font-inter@500", Box(x: x + m + 4, y: photoBox.y + photoBox.h + 16, w: cardW - 8, h: 30), colour: mutedInk, align: "left", size: 24)
-                }
-                let incomingOnLeft = widgetSeams.last.map { $0.x + $0.w > x + 10 } ?? false
-                if !incomingOnLeft, let (theirs, mine) = voice.chat() {
-                    let y0 = photoBox.y + photoBox.h + 62
-                    let bh = 70.0
-                    let w1 = min(W - 140, Board.width(theirs, bh * 0.45) + bh * 0.95)
-                    let w2 = min(W - 140, Board.width(mine, bh * 0.45) + bh * 0.95)
-                    let b1 = Box(x: x + m, y: y0, w: w1, h: bh)
-                    let b2 = Box(x: x + W - m - w2, y: y0 + bh + 18, w: w2, h: bh)
-                    if b.isClear(b1) { b.line(theirs, font: "font-inter@500", b1, colour: darkInk, size: bh * 0.44, fill: "#FFFFFF", corner: 0.46, shadow: true) }
-                    if b.isClear(b2) { b.line(mine, font: "font-inter@500", b2, colour: "#FFFFFF", size: bh * 0.44, fill: blue, corner: 0.46, shadow: true) }
                 }
                 b.art("camrollbar", Box(x: x, y: H - footerH, w: W, h: footerH), text: "\(countLabel)|\(rangeLabel)")
             }
@@ -301,7 +247,7 @@ extension StyleLibrary {
         let m = 56.0
         b.shape(Box(x: 0, y: 0, w: W, h: 122), accents[0])
         b.line("BOARDING PASS", font: "font-jetbrainsmono@700", Box(x: m, y: 38, w: 500, h: 46), colour: "#F7F1E3", align: "left", size: 32, tracking: 4)
-        b.line(facts.shortMonth?.uppercased() ?? "ADMIT ALL", font: "font-jetbrainsmono@600", Box(x: W - m - 360, y: 42, w: 360, h: 38), colour: "#D8E4F2", align: "right", size: 26, tracking: 2)
+        b.line(facts.shortMonth?.uppercased() ?? "", font: "font-jetbrainsmono@600", Box(x: W - m - 360, y: 42, w: 360, h: 38), colour: "#D8E4F2", align: "right", size: 26, tracking: 2)
 
         b.line(facts.title.uppercased(), font: "font-bebasneue", Box(x: m, y: 146, w: W - 2 * m, h: 142), colour: ink, align: "left", size: 152, tracking: 3, role: "title")
         b.shape(Box(x: m, y: 294, w: W - 2 * m, h: 2), rule)
@@ -445,7 +391,7 @@ extension StyleLibrary {
                 b.art("barcode", Box(x: x + W - m - 220, y: stubTop + 18, w: 220, h: 140), text: String(format: "%02d-%04d", slide + 1, facts.rollCount), counts: true)
             } else {
                 let stampTown = ref.town ?? refDay?.town ?? facts.title
-                b.art("stubstamp", Box(x: x + W - m - 252, y: stubTop + 32, w: 224, h: 118), rotation: b.tilt(6), text: "\(stampTown)|\(refDay?.short ?? "PASS")", tint: accent, counts: true)
+                b.art("stubstamp", Box(x: x + W - m - 252, y: stubTop + 32, w: 224, h: 118), rotation: b.tilt(6), text: "\(stampTown)|\(refDay?.short ?? "")", tint: accent, counts: true)
             }
         }
 
@@ -627,7 +573,7 @@ extension StyleLibrary {
                         b.text(leftCaption, font: "font-instrumentserif", Box(x: x + m, y: 218, w: sideW, h: 240), size: 26, colour: ink, leading: 8)
                         let rightX = spreadBox.x + spreadBox.w + 18
                         b.shape(Box(x: rightX, y: 204, w: sideW, h: 3), ink)
-                        let rightNote = voice.note(wide).map { "“\($0)”" } ?? spreadDay.map { "\($0.photoCount) frames on \($0.weekday)." } ?? facts.title
+                        let rightNote = voice.note(wide) ?? spreadDay.map { "\($0.photoCount) frames on \($0.weekday)." } ?? facts.title
                         b.text(rightNote, font: "font-instrumentserif-italic", Box(x: rightX, y: 218, w: sideW, h: 260), size: 30, colour: charcoal, leading: 8)
                     }
 
@@ -682,7 +628,7 @@ extension StyleLibrary {
                     let quote = voice.note(p2) ?? p2.town ?? day?.weekday ?? facts.title
                     let qTop = bodyTop + p2H + 14
                     b.shape(Box(x: sideX, y: qTop, w: colW, h: 2.5), ink)
-                    b.text("“\(quote)”", font: "font-instrumentserif-italic", Box(x: sideX, y: qTop + 10, w: colW, h: 74), size: 32, colour: ink, leading: 4)
+                    b.text(quote.prefix(1).uppercased() + quote.dropFirst(), font: "font-instrumentserif-italic", Box(x: sideX, y: qTop + 10, w: colW, h: 74), size: 32, colour: ink, leading: 4)
                     if let d = day {
                         b.text("\(d.photoCount) frames on \(d.weekday).", font: "font-instrumentserif", Box(x: sideX, y: qTop + 86, w: colW, h: 48), size: 23, colour: charcoal, leading: 4)
                     }
@@ -719,7 +665,7 @@ extension StyleLibrary {
                 var noteRows: [String] = []
                 if let d = day { noteRows.append("\(d.weekday), \(d.short). \(d.photoCount) photos taken.") }
                 if let a = StoryFacts.clock(day?.first), let z = StoryFacts.clock(day?.last), a != z { noteRows.append("First at \(a), last at \(z).") }
-                if let line = voice.note(next) { noteRows.append("“\(line)”") }
+                if let line = voice.note(next) { noteRows.append(line) }
                 b.text(noteRows.joined(separator: "\n\n"), font: "font-instrumentserif", Box(x: sideX, y: bodyTop, w: colW, h: topH), size: 32, colour: ink, leading: 8)
                 if let p2 = b.take((W - 2 * m) / (bodyH - topH - 58), ahead: 2) {
                     let py = bodyTop + topH + 26, ph = bodyBottom - py - 34
@@ -812,6 +758,7 @@ extension StyleLibrary {
                 b.art("risocircle", Box(x: box.x + 14, y: box.y + 14, w: box.w, h: box.h), tint: back, opacity: 0.9, blend: "multiply")
                 b.photo(p, box, .init(shadow: false, mask: .circle, adjustments: photoTone))
             } else {
+                let box = Board.whole(p, in: box)
                 b.shape(Box(x: box.x + 14, y: box.y + 14, w: box.w, h: box.h), back)
                 b.photo(p, box, .init(shadow: false, adjustments: photoTone))
             }
@@ -876,7 +823,7 @@ extension StyleLibrary {
             if let d = openedDay {
                 displayLabel = "DAY \(d.number)"
             } else {
-                let options = [voice.note(peek)?.uppercased(), peek.town?.uppercased(), day?.weekday.uppercased(), day?.short.uppercased()]
+                let options = [peek.town?.uppercased(), day?.weekday.uppercased(), day?.short.uppercased()]
                 if let fresh = options.compactMap({ $0 }).first(where: { !usedLabels.contains($0) }) {
                     usedLabels.insert(fresh)
                     displayLabel = fresh

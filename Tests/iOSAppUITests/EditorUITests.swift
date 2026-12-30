@@ -114,17 +114,18 @@ final class EditorUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: disabled, object: undo)], timeout: 5), .completed)
     }
 
-    /// Every mood opens a look, the look sharpens, and a sticker lands on it. Nothing is saved to Photos.
+    /// Every look offered opens, the look sharpens, and a sticker lands on it. Nothing is saved to Photos.
     @MainActor
-    func testBrowseLooksByMoodAndAddASticker() throws {
+    func testBrowseLooksAndAddASticker() throws {
         let app = openOptionsEditor()
         attachScreenshot(of: app, named: "looks-for-you")
         let title = app.descendants(matching: .any)["selectedStyle"]
-        for mood in ["Quiet", "Editorial", "After dark", "Bold", "Playful", "Retro"] {
-            let chip = app.buttons[mood]
-            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(mood) is offered")
-            chip.tap()
-            XCTAssertTrue(app.images["slide-1"].waitForExistence(timeout: 20), "\(mood) opens a look")
+        let covers = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' slides'"))
+        XCTAssertTrue((5...10).contains(covers.count), "\(covers.count) looks is not a short list")
+        for place in 0..<covers.count {
+            let cover = covers.element(boundBy: place), mood = cover.label
+            cover.tap()
+            XCTAssertTrue(app.images["slide-1"].waitForExistence(timeout: 20), "\(mood) opens")
             let drawing = app.descendants(matching: .any)["Updating preview"]
             XCTAssertTrue(drawing.waitForNonExistence(timeout: 60), "\(mood) finishes drawing")
             attachScreenshot(of: app, named: "looks-\(mood)-\(title.label.prefix(24))")

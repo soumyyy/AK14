@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -74,6 +75,19 @@ public enum FixtureFactory {
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx.setFillColor(CGColor(red: gray * 0.3, green: gray * 0.5, blue: gray * 0.7, alpha: 1))
         ctx.fill(CGRect(x: width / 4, y: height / 4, width: width / 3, height: height / 3))
+        try write(ctx.makeImage()!, to: url, exif: exif)
+    }
+
+    /// A white page of black text, as someone photographs a form.
+    public static func writePage(to url: URL, lines: [String], exif: Exif = Exif()) throws {
+        let width = 1200, height = 1600
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        for (i, line) in lines.enumerated() {
+            let text = NSAttributedString(string: line, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 84, nil)])
+            ctx.textPosition = CGPoint(x: 90, y: height - 190 - i * 170)
+            CTLineDraw(CTLineCreateWithAttributedString(text), ctx)
+        }
         try write(ctx.makeImage()!, to: url, exif: exif)
     }
 
